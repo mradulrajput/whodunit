@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,7 +69,7 @@ fun ExplanationWalkthroughDialog(
         Surface(
             color = WhodunitColors.BgDark,
             shape = RoundedCornerShape(22.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, WhodunitColors.Line),
+            border = BorderStroke(1.5.dp, WhodunitColors.Line),
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .padding(vertical = 16.dp)
@@ -80,7 +80,6 @@ fun ExplanationWalkthroughDialog(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -91,10 +90,10 @@ fun ExplanationWalkthroughDialog(
                             text = "Case Breakdown",
                             color = WhodunitColors.Ink,
                             fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Step ${stepIndex + 1} of ${steps.size} · Visual Deduction",
+                            text = "Step ${stepIndex + 1} of ${steps.size}",
                             color = WhodunitColors.Muted,
                             fontSize = 12.sp
                         )
@@ -104,7 +103,6 @@ fun ExplanationWalkthroughDialog(
                     }
                 }
 
-                // Step pills
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -129,7 +127,7 @@ fun ExplanationWalkthroughDialog(
                         ) {
                             Text(
                                 text = "${idx + 1}",
-                                color = if (active) Color.White else WhodunitColors.Muted,
+                                color = if (active) Color.White else WhodunitColors.Ink,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -138,14 +136,13 @@ fun ExplanationWalkthroughDialog(
                 }
 
                 if (current != null) {
-                    // Live synced mini-board showing placements up to this step & ruled-out cells!
                     val snapPos = current.posSnapshot.map { if (it < 0) null else it }
                     val marksSet = current.ruledOutCells.toSet()
 
                     Surface(
                         color = WhodunitColors.Surface,
                         shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, WhodunitColors.Line),
+                        border = BorderStroke(1.dp, WhodunitColors.Line),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Box(modifier = Modifier.padding(12.dp)) {
@@ -159,7 +156,7 @@ fun ExplanationWalkthroughDialog(
                                 clashes = emptySet(),
                                 isFinished = false,
                                 guess = null,
-                                highlightedCell = current.placedCell,
+                                highlightedCells = if (current.placedCell >= 0) setOf(current.placedCell) else emptySet(),
                                 roomPalette = venueTheme.roomPalette,
                                 maxBoardWidthDp = 290.dp,
                                 interactive = false
@@ -167,16 +164,15 @@ fun ExplanationWalkthroughDialog(
                         }
                     }
 
-                    // Step narrative card
                     AnimatedContent(
                         targetState = current,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
                         label = "stepNarrative"
                     ) { step ->
                         Surface(
-                            color = WhodunitColors.SurfaceElevated,
+                            color = WhodunitColors.Surface,
                             shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, WhodunitColors.SelPurple.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.5.dp, WhodunitColors.PrimaryPurple.copy(alpha = 0.45f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -219,7 +215,6 @@ fun ExplanationWalkthroughDialog(
                     }
                 }
 
-                // Prev / Next controls
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -239,7 +234,10 @@ fun ExplanationWalkthroughDialog(
                         onClick = {
                             if (stepIndex < steps.lastIndex) stepIndex++ else onDismiss()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = WhodunitColors.PrimaryPurple),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = WhodunitColors.PrimaryPurple,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {

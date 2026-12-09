@@ -70,8 +70,11 @@ class WhodunitEngineTest {
             assertTrue("Case #${c.id} must have explanation steps", c.steps.isNotEmpty())
 
             val hint = WhodunitEngine.nextLogicalHint(c, List(c.peopleCount) { null })
-            assertNotNull("Case #${c.id} should produce a first hint", hint)
+            assertNotNull("Case #${c.id} should produce a place-person suggestion", hint)
             assertEquals(c.solution[hint!!.personIndex], hint.targetCell)
+
+            val clueHint = WhodunitEngine.nextClueHint(c, List(c.peopleCount) { null }, emptySet())
+            assertNotNull("Case #${c.id} should produce a clue hint", clueHint)
         }
     }
 
@@ -79,6 +82,8 @@ class WhodunitEngineTest {
     fun progressRollingUnlockAndCloudMergeWorkCorrectly() {
         var state = PlayerProgressState()
         assertEquals(8, state.unlockedCount)
+        assertEquals(5, state.hintsRemaining)
+        assertEquals(2, state.placeRemaining)
         assertTrue(state.isUnlocked(8))
         assertTrue(!state.isUnlocked(9))
 
@@ -88,17 +93,19 @@ class WhodunitEngineTest {
         state = state.copy(solvedCases = solved).recomputeUnlocked()
         assertEquals(9, state.unlockedCount)
 
-        // Merge local & cloud preserves union of solved cases
+        // Merge local & cloud preserves union of solved cases and max hints/place charges
         val cloud = PlayerProgressState(
             solvedCases = mapOf(2 to SolvedRecord(won = true, guess = listOf(1, 2, 3, 4, 0))),
-            hintsRemaining = 5,
+            hintsRemaining = 7,
+            placeRemaining = 3,
             streak = 4
         ).recomputeUnlocked()
 
         val merged = PlayerProgressState.merge(state, cloud)
         assertEquals(2, merged.totalSolvedCount)
         assertEquals(10, merged.unlockedCount)
-        assertEquals(5, merged.hintsRemaining)
+        assertEquals(7, merged.hintsRemaining)
+        assertEquals(3, merged.placeRemaining)
         assertEquals(4, merged.streak)
     }
 

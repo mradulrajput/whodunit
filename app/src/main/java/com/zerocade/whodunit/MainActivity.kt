@@ -2,6 +2,7 @@ package com.zerocade.whodunit
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,10 +21,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import com.zerocade.whodunit.ui.AppScreen
 import com.zerocade.whodunit.ui.WhodunitViewModel
 import com.zerocade.whodunit.ui.components.ExplanationWalkthroughDialog
 import com.zerocade.whodunit.ui.components.HowToPlayDialog
+import com.zerocade.whodunit.ui.components.SettingsDialog
 import com.zerocade.whodunit.ui.screens.CaseSelectScreen
 import com.zerocade.whodunit.ui.screens.GameScreen
 import com.zerocade.whodunit.ui.screens.HomeScreen
@@ -35,12 +38,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val lightBarColor = WhodunitColors.BgDark.toArgb()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(lightBarColor, lightBarColor),
+            navigationBarStyle = SystemBarStyle.light(lightBarColor, lightBarColor)
+        )
 
         setContent {
             val state by viewModel.uiState.collectAsState()
             val playGamesState by viewModel.playGamesState.collectAsState()
-            val adState by viewModel.adState.collectAsState()
+            val hintAdState by viewModel.hintAdState.collectAsState()
+            val placeAdState by viewModel.placeAdState.collectAsState()
 
             LaunchedEffect(Unit) {
                 viewModel.checkPlayGamesAuth(this@MainActivity)
@@ -74,26 +82,11 @@ class MainActivity : ComponentActivity() {
                         ) { screen ->
                             when (screen) {
                                 AppScreen.HOME -> {
-                                    val recId = state.progress.nextRecommendedCaseId()
-                                    val recCase = state.allCases.firstOrNull { it.id == recId }
                                     HomeScreen(
                                         progress = state.progress,
-                                        recommendedCase = recCase,
-                                        playGamesState = playGamesState,
-                                        adState = adState,
-                                        onContinueCase = { viewModel.continueRecommendedCase() },
-                                        onBrowseCases = { viewModel.openCaseSelect() },
-                                        onShowHowToPlay = { viewModel.setHowToPlayVisible(true) },
-                                        onPlayGamesAction = {
-                                            if (playGamesState.isSignedIn) {
-                                                viewModel.syncPlayGames(this@MainActivity)
-                                            } else {
-                                                viewModel.signInPlayGames(this@MainActivity)
-                                            }
-                                        },
-                                        onWatchAdForHints = {
-                                            viewModel.watchAdForMoreHints(this@MainActivity)
-                                        }
+                                        onStartSolving = { viewModel.openCaseSelect() },
+                                        onOpenSettings = { viewModel.setSettingsVisible(true) },
+                                        onShowRules = { viewModel.setHowToPlayVisible(true) }
                                     )
                                 }
 
@@ -109,7 +102,8 @@ class MainActivity : ComponentActivity() {
                                 AppScreen.PLAY -> {
                                     GameScreen(
                                         state = state,
-                                        adState = adState,
+                                        hintAdState = hintAdState,
+                                        placeAdState = placeAdState,
                                         onBack = { viewModel.openCaseSelect() },
                                         onOpenCases = { viewModel.openCaseSelect() },
                                         onShowHowToPlay = { viewModel.setHowToPlayVisible(true) },
@@ -120,12 +114,15 @@ class MainActivity : ComponentActivity() {
                                         onClearBoard = { viewModel.clearBoard() },
                                         onSubmit = { viewModel.submit(this@MainActivity) },
                                         onUseHint = { viewModel.requestHint() },
-                                        onDismissHintBanner = { viewModel.dismissHintBanner() },
+                                        onUsePlacePerson = { viewModel.requestPlacePerson() },
+                                        onDismissNotice = { viewModel.dismissNotice() },
                                         onOpenExplanation = { viewModel.setExplanationSheetVisible(true) },
                                         onNextCase = { viewModel.goToNextCaseWithTransition() },
                                         onCompleteTransition = { viewModel.completeCaseTransition() },
                                         onDismissOutOfHints = { viewModel.dismissOutOfHintsDialog() },
-                                        onWatchAdForHints = { viewModel.watchAdForMoreHints(this@MainActivity) }
+                                        onDismissOutOfPlace = { viewModel.dismissOutOfPlaceDialog() },
+                                        onWatchAdForHints = { viewModel.watchAdForHints(this@MainActivity) },
+                                        onWatchAdForPlace = { viewModel.watchAdForPlacePerson(this@MainActivity) }
                                     )
                                 }
                             }
@@ -133,6 +130,26 @@ class MainActivity : ComponentActivity() {
 
                         if (state.showHowToPlay) {
                             HowToPlayDialog(onDismiss = { viewModel.setHowToPlayVisible(false) })
+                        }
+
+                        if (state.showSettings) {
+                            SettingsDialog(
+                                progress = state.progress,
+                                playGamesState = playGamesState,
+                                hintAdState = hintAdState,
+                                placeAdState = placeAdState,
+                                onToggleHaptics = { viewModel.toggleHaptics(it) },
+                                onPlayGamesAction = {
+                                    if (playGamesState.isSignedIn) {
+                                        viewModel.syncPlayGames(this@MainActivity)
+                                    } else {
+                                        viewModel.signInPlayGames(this@MainActivity)
+                                    }
+                                },
+                                onWatchAdHints = { viewModel.watchAdForHints(this@MainActivity) },
+                                onWatchAdPlace = { viewModel.watchAdForPlacePerson(this@MainActivity) },
+                                onDismiss = { viewModel.setSettingsVisible(false) }
+                            )
                         }
 
                         if (state.showExplanationSheet && state.activeCase != null) {

@@ -1,8 +1,8 @@
 package com.zerocade.whodunit.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,8 +26,8 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             color = WhodunitColors.Surface,
-            shape = RoundedCornerShape(20.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, WhodunitColors.Line),
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.5.dp, WhodunitColors.Line),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -36,40 +37,43 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "How to Play Whodunit",
+                    text = "Rules",
                     color = WhodunitColors.Ink,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
 
                 RuleBullet(
-                    "1. One per Row & Column",
-                    "Every suspect stood in a different row and a different column. On square boards, every row and column holds someone. On taller boards, some rows stay empty; on wider boards, some columns stay empty."
+                    "1. Rows & Columns",
+                    "Every suspect stood in a different row and a different column. On square boards, every row and column has one person. On taller boards, some rows stay empty; on wider boards, some columns stay empty."
                 )
                 RuleBullet(
-                    "2. Furniture & Floor Plans",
-                    "Tables, plants, and bookshelves block their square. Chairs and 2-square beds can be occupied. Some buildings have corners cut away."
+                    "2. Furniture",
+                    "Tables, plants, and bookshelves block their square. Chairs and 2-square beds can be occupied."
                 )
                 RuleBullet(
-                    "3. \"Beside\" Means Same Room",
-                    "Beside means orthogonally touching (up, down, left, right — never diagonal) inside the same room. A dark wall between squares breaks adjacency."
+                    "3. \"Beside\"",
+                    "Beside means orthogonally touching (up, down, left, right — not diagonal) inside the same room. Walls block adjacency."
                 )
                 RuleBullet(
-                    "4. Pencil Marks & Hints",
-                    "Switch to Pencil × mode to cross out impossible squares with animated marks. Tap Hint to deduce and place a suspect using logic."
+                    "4. Hints & Place a Person",
+                    "You start with 5 Hints (which narrow clues or mark impossible squares) and 2 Place a Person charges (which place a suspect into their true square). Earn +1 Hint every 5 solved cases and +1 Place a Person every 10 solved cases!"
                 )
                 RuleBullet(
                     "5. Catch the Murderer",
-                    "The victim (red border) was alone in a room with exactly one other person. That person is the murderer!"
+                    "The victim (red border) was alone in a room with exactly one other person. That person is the murderer."
                 )
 
                 Button(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = WhodunitColors.PrimaryPurple),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WhodunitColors.PrimaryPurple,
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Got it", fontWeight = FontWeight.SemiBold)
+                    Text("Got it", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -78,8 +82,8 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun RuleBullet(title: String, body: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(text = title, color = WhodunitColors.SelPurple, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = title, color = WhodunitColors.PrimaryPurple, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(text = body, color = WhodunitColors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }

@@ -10,9 +10,9 @@ import com.zerocade.whodunit.data.ProgressStore
 import com.zerocade.whodunit.data.SolvedRecord
 import com.zerocade.whodunit.engine.AvatarStyle
 import com.zerocade.whodunit.engine.ClueEval
-import com.zerocade.whodunit.engine.HintSuggestion
 import com.zerocade.whodunit.engine.PuzzleCase
 import com.zerocade.whodunit.engine.WhodunitEngine
+import com.zerocade.whodunit.services.AdRewardType
 import com.zerocade.whodunit.services.PlayGamesSyncManager
 import com.zerocade.whodunit.services.PlayGamesUiState
 import com.zerocade.whodunit.services.RewardedAdManager
@@ -44,14 +44,17 @@ data class GamePlayUiState(
     val selectedPerson: Int = 0,
     val markMode: Boolean = false,
     val armedSubmit: Boolean = false,
-    val lastPlacedPerson: Int? = null,
     val hintedPeople: Set<Int> = emptySet(),
-    val activeHint: HintSuggestion? = null,
+    val highlightedCells: Set<Int> = emptySet(),
+    val activeNotice: String? = null,
+    val lastMilestoneReward: String? = null,
     val hintsUsedInCase: Int = 0,
     val statusMessage: String = "",
     val showHowToPlay: Boolean = false,
+    val showSettings: Boolean = false,
     val showExplanationSheet: Boolean = false,
     val showOutOfHintsDialog: Boolean = false,
+    val showOutOfPlaceDialog: Boolean = false,
     val canUndo: Boolean = false,
     val caseTransitionBanner: PuzzleCase? = null
 )
@@ -72,10 +75,11 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
     )
     val uiState: StateFlow<GamePlayUiState> = _uiState.asStateFlow()
     val playGamesState: StateFlow<PlayGamesUiState> = playGamesManager.state
-    val adState: StateFlow<RewardedAdState> = rewardedAdManager.adState
+    val hintAdState: StateFlow<RewardedAdState> = rewardedAdManager.hintAdState
+    val placeAdState: StateFlow<RewardedAdState> = rewardedAdManager.placeAdState
 
     init {
-        rewardedAdManager.preload()
+        rewardedAdManager.preloadAll()
     }
 
     fun openHome() {
@@ -122,20 +126,18 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             selectedPerson = firstUnplaced,
             markMode = false,
             armedSubmit = false,
-            lastPlacedPerson = null,
             hintedPeople = emptySet(),
-            activeHint = null,
+            highlightedCells = emptySet(),
+            activeNotice = null,
+            lastMilestoneReward = null,
             hintsUsedInCase = solved?.hintsUsed ?: 0,
             statusMessage = "",
             showExplanationSheet = false,
             showOutOfHintsDialog = false,
+            showOutOfPlaceDialog = false,
             canUndo = false,
             caseTransitionBanner = null
         )
-    }
-
-    fun continueRecommendedCase() {
-        openCase(_uiState.value.progress.nextRecommendedCaseId())
     }
 
     fun goToNextCaseWithTransition() {
@@ -165,7 +167,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             selectedPerson = personIndex,
             markMode = false,
             armedSubmit = false,
-            statusMessage = "Placing ${puzzle.people[personIndex]}."
+            statusMessage = ""
         )
     }
 
@@ -177,11 +179,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         _uiState.value = state.copy(
             markMode = nextMode,
             armedSubmit = false,
-            statusMessage = if (nextMode) {
-                "Pencil mode on: tap squares to cross them out."
-            } else {
-                "Placing ${puzzle.people[state.selectedPerson]}."
-            }
+            statusMessage = ""
         )
     }
 
@@ -202,8 +200,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             _uiState.value = _uiState.value.copy(
                 marks = newMarks,
                 armedSubmit = false,
-                lastPlacedPerson = null,
-                statusMessage = if (cell in newMarks) "Crossed out ${WhodunitEngine.squareLabel(cell, puzzle.cols)}." else "Cleared mark at ${WhodunitEngine.squareLabel(cell, puzzle.cols)}."
+                highlightedCells = state.highlightedCells - cell
             )
             return
         }
@@ -224,7 +221,6 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             _uiState.value = _uiState.value.copy(
                 pos = newPos,
                 armedSubmit = false,
-                lastPlacedPerson = null,
                 statusMessage = "${puzzle.people[state.selectedPerson]} removed."
             )
             return
@@ -234,7 +230,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             _uiState.value = state.copy(
                 selectedPerson = occupant,
                 armedSubmit = false,
-                statusMessage = "${puzzle.people[occupant]} selected. Tap a square to move them, or tap again to remove."
+                statusMessage = "${puzzle.people[occupant]} selected."
             )
             return
         }
@@ -253,8 +249,8 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             marks = newMarks,
             selectedPerson = nextSel,
             armedSubmit = false,
-            lastPlacedPerson = sel,
-            statusMessage = "${puzzle.people[sel]} placed at ${WhodunitEngine.squareLabel(cell, puzzle.cols)}."
+            highlightedCells = state.highlightedCells - cell,
+            statusMessage = ""
         )
     }
 
@@ -262,19 +258,14 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         val state = _uiState.value
         val puzzle = state.activeCase ?: return
         if (state.progress.solvedCases.containsKey(puzzle.id)) return
-        val prev = history.removeLastOrNull()
-        if (prev == null) {
-            _uiState.value = state.copy(statusMessage = "Nothing to undo.")
-            return
-        }
+        val prev = history.removeLastOrNull() ?: return
         saveBoardProgress(puzzle.id, prev.pos, prev.marks)
         _uiState.value = _uiState.value.copy(
             pos = prev.pos,
             marks = prev.marks,
             armedSubmit = false,
-            lastPlacedPerson = null,
             canUndo = history.isNotEmpty(),
-            statusMessage = "Undid the last move."
+            statusMessage = ""
         )
     }
 
@@ -284,15 +275,14 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         if (state.progress.solvedCases.containsKey(puzzle.id)) return
         pushSnapshot(state)
         val emptyPos = List<Int?>(puzzle.peopleCount) { null }
-        val emptyMarks = emptySet<Int>()
-        saveBoardProgress(puzzle.id, emptyPos, emptyMarks)
+        saveBoardProgress(puzzle.id, emptyPos, emptySet())
         _uiState.value = _uiState.value.copy(
             pos = emptyPos,
-            marks = emptyMarks,
+            marks = emptySet(),
             selectedPerson = 0,
             armedSubmit = false,
-            lastPlacedPerson = null,
-            statusMessage = "Board cleared. Undo brings it back."
+            highlightedCells = emptySet(),
+            statusMessage = ""
         )
     }
 
@@ -305,7 +295,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         if (missing > 0) {
             _uiState.value = state.copy(
                 armedSubmit = false,
-                statusMessage = "Place all ${puzzle.peopleCount} suspects first ($missing remaining)."
+                statusMessage = "Place all ${puzzle.peopleCount} suspects first ($missing left)."
             )
             return
         }
@@ -314,7 +304,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         if (clashes.isNotEmpty()) {
             _uiState.value = state.copy(
                 armedSubmit = false,
-                statusMessage = "Two suspects share a row or column. Fix the red highlights first."
+                statusMessage = "Two suspects share a row or column."
             )
             return
         }
@@ -322,7 +312,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         if (!state.armedSubmit) {
             _uiState.value = state.copy(
                 armedSubmit = true,
-                statusMessage = "Tap Submit again to lock in your answer."
+                statusMessage = "Tap Submit again to lock in."
             )
             return
         }
@@ -337,15 +327,24 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
 
         val nextStreak = if (won) state.progress.streak + 1 else 0
         val nextBest = max(state.progress.bestStreak, nextStreak)
-        // Grant +1 bonus hint every 5 won cases!
-        val bonusHint = if (won && newSolved.values.count { it.won } % 5 == 0) 1 else 0
+        val totalWon = newSolved.values.count { it.won }
+
+        // Milestone awards: every 5 won cases -> +1 Hint; every 10 won cases -> +1 Place a Person
+        val hintBonus = if (won && totalWon > 0 && totalWon % 5 == 0) 1 else 0
+        val placeBonus = if (won && totalWon > 0 && totalWon % 10 == 0) 1 else 0
+        val milestoneMsg = when {
+            hintBonus > 0 && placeBonus > 0 -> "Milestone ($totalWon cases): +1 Hint & +1 Place a Person!"
+            hintBonus > 0 -> "Milestone ($totalWon cases): +1 Hint awarded!"
+            else -> null
+        }
 
         val nextProgress = state.progress.copy(
             solvedCases = newSolved,
             inProgress = newInProg,
             streak = nextStreak,
             bestStreak = nextBest,
-            hintsRemaining = state.progress.hintsRemaining + bonusHint
+            hintsRemaining = state.progress.hintsRemaining + hintBonus,
+            placeRemaining = state.progress.placeRemaining + placeBonus
         ).recomputeUnlocked()
 
         store.save(nextProgress)
@@ -355,11 +354,10 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             pos = puzzle.solution.map { it },
             armedSubmit = false,
             markMode = false,
-            statusMessage = if (won) {
-                if (bonusHint > 0) "Case closed! +1 bonus hint earned." else "Every statement checks out!"
-            } else {
-                "Some statements didn't match your arrangement."
-            }
+            activeNotice = null,
+            highlightedCells = emptySet(),
+            lastMilestoneReward = milestoneMsg,
+            statusMessage = ""
         )
 
         if (activity != null && playGamesState.value.isSignedIn) {
@@ -367,14 +365,60 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Hint button: gives a logical clue / rules out impossible squares without placing the person.
+     */
     fun requestHint() {
         val state = _uiState.value
         val puzzle = state.activeCase ?: return
         if (state.progress.solvedCases.containsKey(puzzle.id)) return
 
         if (state.progress.hintsRemaining <= 0) {
-            rewardedAdManager.preload()
+            rewardedAdManager.preload(AdRewardType.HINTS)
             _uiState.value = state.copy(showOutOfHintsDialog = true)
+            return
+        }
+
+        val clueHint = WhodunitEngine.nextClueHint(puzzle, state.pos, state.marks) ?: return
+        val newMarks = if (clueHint.crossOutCells.isNotEmpty()) {
+            pushSnapshot(state)
+            (state.marks + clueHint.crossOutCells)
+        } else {
+            state.marks
+        }
+        if (clueHint.crossOutCells.isNotEmpty()) {
+            saveBoardProgress(puzzle.id, state.pos, newMarks)
+        }
+
+        val updatedProgress = state.progress.copy(
+            hintsRemaining = (state.progress.hintsRemaining - 1).coerceAtLeast(0)
+        )
+        store.save(updatedProgress)
+
+        _uiState.value = _uiState.value.copy(
+            progress = updatedProgress,
+            marks = newMarks,
+            selectedPerson = clueHint.personIndex,
+            markMode = false,
+            armedSubmit = false,
+            highlightedCells = clueHint.highlightCells.toSet(),
+            activeNotice = clueHint.message,
+            hintsUsedInCase = state.hintsUsedInCase + 1,
+            statusMessage = ""
+        )
+    }
+
+    /**
+     * Place a Person button: directly places a deduced suspect in their true room square.
+     */
+    fun requestPlacePerson() {
+        val state = _uiState.value
+        val puzzle = state.activeCase ?: return
+        if (state.progress.solvedCases.containsKey(puzzle.id)) return
+
+        if (state.progress.placeRemaining <= 0) {
+            rewardedAdManager.preload(AdRewardType.PLACE_PERSON)
+            _uiState.value = state.copy(showOutOfPlaceDialog = true)
             return
         }
 
@@ -382,7 +426,6 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         pushSnapshot(state)
 
         val newPos = state.pos.toMutableList()
-        // If target cell currently holds someone else (wrongly), remove them first
         val occupying = newPos.indexOf(suggestion.targetCell)
         if (occupying >= 0 && occupying != suggestion.personIndex) {
             newPos[occupying] = null
@@ -392,7 +435,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         val nextUnplaced = newPos.indexOfFirst { it == null }
 
         val updatedProgress = state.progress.copy(
-            hintsRemaining = (state.progress.hintsRemaining - 1).coerceAtLeast(0)
+            placeRemaining = (state.progress.placeRemaining - 1).coerceAtLeast(0)
         )
         store.save(updatedProgress)
         saveBoardProgress(puzzle.id, newPos, newMarks)
@@ -404,30 +447,29 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             selectedPerson = if (nextUnplaced >= 0) nextUnplaced else suggestion.personIndex,
             markMode = false,
             armedSubmit = false,
-            lastPlacedPerson = suggestion.personIndex,
             hintedPeople = state.hintedPeople + suggestion.personIndex,
-            activeHint = suggestion,
-            hintsUsedInCase = state.hintsUsedInCase + 1,
-            statusMessage = "Hint: ${suggestion.reason}"
+            highlightedCells = emptySet(),
+            activeNotice = suggestion.reason,
+            statusMessage = ""
         )
     }
 
-    fun dismissHintBanner() {
-        _uiState.value = _uiState.value.copy(activeHint = null)
-    }
-
-    fun openOutOfHintsDialog() {
-        rewardedAdManager.preload()
-        _uiState.value = _uiState.value.copy(showOutOfHintsDialog = true)
+    fun dismissNotice() {
+        _uiState.value = _uiState.value.copy(activeNotice = null, highlightedCells = emptySet())
     }
 
     fun dismissOutOfHintsDialog() {
         _uiState.value = _uiState.value.copy(showOutOfHintsDialog = false)
     }
 
-    fun watchAdForMoreHints(activity: Activity) {
-        rewardedAdManager.showAdForHints(
+    fun dismissOutOfPlaceDialog() {
+        _uiState.value = _uiState.value.copy(showOutOfPlaceDialog = false)
+    }
+
+    fun watchAdForHints(activity: Activity) {
+        rewardedAdManager.showAdForReward(
             activity = activity,
+            type = AdRewardType.HINTS,
             onRewardEarned = { count ->
                 val cur = _uiState.value
                 val nextProg = cur.progress.copy(hintsRemaining = cur.progress.hintsRemaining + count)
@@ -435,7 +477,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
                 _uiState.value = cur.copy(
                     progress = nextProg,
                     showOutOfHintsDialog = false,
-                    statusMessage = "Earned +$count hints!"
+                    activeNotice = "Earned +$count hints!"
                 )
             },
             onUnavailable = { msg ->
@@ -444,8 +486,39 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    fun watchAdForPlacePerson(activity: Activity) {
+        rewardedAdManager.showAdForReward(
+            activity = activity,
+            type = AdRewardType.PLACE_PERSON,
+            onRewardEarned = { count ->
+                val cur = _uiState.value
+                val nextProg = cur.progress.copy(placeRemaining = cur.progress.placeRemaining + count)
+                store.save(nextProg)
+                _uiState.value = cur.copy(
+                    progress = nextProg,
+                    showOutOfPlaceDialog = false,
+                    activeNotice = "Earned +$count Place a Person!"
+                )
+            },
+            onUnavailable = { msg ->
+                _uiState.value = _uiState.value.copy(statusMessage = msg)
+            }
+        )
+    }
+
+    fun toggleHaptics(enabled: Boolean) {
+        val cur = _uiState.value.progress
+        val next = cur.copy(hapticsEnabled = enabled)
+        store.save(next)
+        _uiState.value = _uiState.value.copy(progress = next)
+    }
+
     fun setHowToPlayVisible(visible: Boolean) {
         _uiState.value = _uiState.value.copy(showHowToPlay = visible)
+    }
+
+    fun setSettingsVisible(visible: Boolean) {
+        _uiState.value = _uiState.value.copy(showSettings = visible)
     }
 
     fun setExplanationSheetVisible(visible: Boolean) {

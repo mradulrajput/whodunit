@@ -203,9 +203,62 @@ object WhodunitEngine {
     }
 
     /**
-     * Produces the next logical hint given the player's current placements.
-     * Prioritizes fixing any misplaced suspect first, then picks the next suspect
-     * from the logical deduction order (or fewest remaining candidates).
+     * Produces a logical nudge (Hint) without auto-placing a suspect:
+     * flags a misplaced suspect if one exists, or highlights the next logical
+     * suspect and shows impossible cells that can be ruled out.
+     */
+    fun nextClueHint(puzzle: PuzzleCase, currentPos: List<Int?>, currentMarks: Set<Int>): ClueHint? {
+        val m = puzzle.peopleCount
+        // 1. Warn if any placed suspect is currently in the wrong square
+        for (p in 0 until m) {
+            val placed = currentPos[p]
+            if (placed != null && placed != puzzle.solution[p]) {
+                val sq = squareLabel(placed, puzzle.cols)
+                return ClueHint(
+                    personIndex = p,
+                    message = "Check ${puzzle.people[p]} at $sq — that square doesn't fit all clues together.",
+                    highlightCells = listOf(placed)
+                )
+            }
+        }
+
+        // 2. Find an explanation step that narrows or places an unplaced suspect
+        for (step in puzzle.steps) {
+            if (step.focusPerson >= 0 && currentPos[step.focusPerson] == null) {
+                val p = step.focusPerson
+                val unplacedMarks = step.ruledOutCells.filter { it !in currentMarks && !currentPos.contains(it) }
+                if (unplacedMarks.isNotEmpty()) {
+                    return ClueHint(
+                        personIndex = p,
+                        message = "Focus on ${puzzle.people[p]}: ${step.title} rules out ${unplacedMarks.joinToString(", ") { squareLabel(it, puzzle.cols) }}.",
+                        crossOutCells = unplacedMarks
+                    )
+                }
+                if (step.placedCell >= 0) {
+                    val rowColHint = puzzle.clues.filter { it.person == p && it.type != "victim" }
+                        .joinToString(" ") { "${puzzle.people[p]} ${clueText(it, puzzle)}" }
+                    val validRow = (step.placedCell / puzzle.cols) + 1
+                    return ClueHint(
+                        personIndex = p,
+                        message = "Focus on ${puzzle.people[p]} (row $validRow): $rowColHint".trim(),
+                        highlightCells = listOf(step.placedCell)
+                    )
+                }
+            }
+        }
+
+        val unplaced = (0 until m).firstOrNull { currentPos[it] == null } ?: return null
+        val target = puzzle.solution[unplaced]
+        val roomName = puzzle.roomNames[puzzle.room[target]]
+        return ClueHint(
+            personIndex = unplaced,
+            message = "Look closely at ${puzzle.people[unplaced]} — check squares inside the $roomName."
+        )
+    }
+
+    /**
+     * Produces the exact placement for the "Place a Person" power-up.
+     * Prioritizes fixing a misplaced suspect, or places the next logical unplaced suspect.
      */
     fun nextLogicalHint(puzzle: PuzzleCase, currentPos: List<Int?>): HintSuggestion? {
         val m = puzzle.peopleCount

@@ -21,6 +21,8 @@ data class PlayerProgressState(
     val inProgress: Map<Int, CaseProgress> = emptyMap(),
     val unlockedCount: Int = INITIAL_UNLOCKED,
     val hintsRemaining: Int = INITIAL_HINTS,
+    val placeRemaining: Int = INITIAL_PLACE_CHARGES,
+    val hapticsEnabled: Boolean = true,
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val lastCaseId: Int = 1,
@@ -54,6 +56,8 @@ data class PlayerProgressState(
         val root = JSONObject()
         root.put("unlockedCount", unlockedCount)
         root.put("hintsRemaining", hintsRemaining)
+        root.put("placeRemaining", placeRemaining)
+        root.put("hapticsEnabled", hapticsEnabled)
         root.put("streak", streak)
         root.put("bestStreak", bestStreak)
         root.put("lastCaseId", lastCaseId)
@@ -85,7 +89,8 @@ data class PlayerProgressState(
         const val TOTAL_CASES = 500
         const val INITIAL_UNLOCKED = 8
         const val ROLLING_UNLOCK_BUFFER = 8
-        const val INITIAL_HINTS = 3
+        const val INITIAL_HINTS = 5
+        const val INITIAL_PLACE_CHARGES = 2
 
         fun fromJson(json: String): PlayerProgressState {
             val root = JSONObject(json)
@@ -132,6 +137,8 @@ data class PlayerProgressState(
                 inProgress = progMap,
                 unlockedCount = root.optInt("unlockedCount", INITIAL_UNLOCKED).coerceIn(INITIAL_UNLOCKED, TOTAL_CASES),
                 hintsRemaining = root.optInt("hintsRemaining", INITIAL_HINTS).coerceAtLeast(0),
+                placeRemaining = root.optInt("placeRemaining", INITIAL_PLACE_CHARGES).coerceAtLeast(0),
+                hapticsEnabled = root.optBoolean("hapticsEnabled", true),
                 streak = root.optInt("streak", 0).coerceAtLeast(0),
                 bestStreak = root.optInt("bestStreak", 0).coerceAtLeast(0),
                 lastCaseId = root.optInt("lastCaseId", 1).coerceIn(1, TOTAL_CASES),
@@ -161,6 +168,8 @@ data class PlayerProgressState(
                 inProgress = mergedProg,
                 unlockedCount = max(local.unlockedCount, cloud.unlockedCount),
                 hintsRemaining = max(local.hintsRemaining, cloud.hintsRemaining),
+                placeRemaining = max(local.placeRemaining, cloud.placeRemaining),
+                hapticsEnabled = local.hapticsEnabled,
                 streak = max(local.streak, cloud.streak),
                 bestStreak = max(local.bestStreak, cloud.bestStreak),
                 lastCaseId = if (local.lastCaseId > 1) local.lastCaseId else cloud.lastCaseId,

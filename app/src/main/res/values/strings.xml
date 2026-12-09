@@ -4,6 +4,7 @@
     <string name="game_services_project_id">000000000000</string>
     <!-- Official Google AdMob Test App ID (replace with your live AdMob App ID before release) -->
     <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
-    <!-- Official Google AdMob Test Rewarded Ad Unit ID (replace with your live Rewarded Ad Unit ID) -->
+    <!-- Official Google AdMob Test Rewarded Ad Unit IDs (replace with your live short & longer Rewarded Ad Unit IDs) -->
     <string name="admob_rewarded_hint_id">ca-app-pub-3940256099942544/5224354917</string>
+    <string name="admob_rewarded_place_id">ca-app-pub-3940256099942544/5224354917</string>
 </resources>

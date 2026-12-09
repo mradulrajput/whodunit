@@ -20,51 +20,73 @@ sealed interface RewardedAdState {
     data class Failed(val message: String) : RewardedAdState
 }
 
+enum class AdRewardType {
+    HINTS,
+    PLACE_PERSON
+}
+
 class RewardedAdManager(context: Context) {
     private val appContext = context.applicationContext
-    private val adUnitId = appContext.getString(R.string.admob_rewarded_hint_id)
-    private var rewardedAd: RewardedAd? = null
+    private val hintAdUnitId = appContext.getString(R.string.admob_rewarded_hint_id)
+    private val placeAdUnitId = appContext.getString(R.string.admob_rewarded_place_id)
 
-    private val _adState = MutableStateFlow<RewardedAdState>(RewardedAdState.Idle)
-    val adState: StateFlow<RewardedAdState> = _adState.asStateFlow()
+    private var hintAd: RewardedAd? = null
+    private var placeAd: RewardedAd? = null
 
-    fun preload() {
-        if (rewardedAd != null) {
-            _adState.value = RewardedAdState.Ready
+    private val _hintAdState = MutableStateFlow<RewardedAdState>(RewardedAdState.Idle)
+    val hintAdState: StateFlow<RewardedAdState> = _hintAdState.asStateFlow()
+
+    private val _placeAdState = MutableStateFlow<RewardedAdState>(RewardedAdState.Idle)
+    val placeAdState: StateFlow<RewardedAdState> = _placeAdState.asStateFlow()
+
+    fun preloadAll() {
+        preload(AdRewardType.HINTS)
+        preload(AdRewardType.PLACE_PERSON)
+    }
+
+    fun preload(type: AdRewardType = AdRewardType.HINTS) {
+        val currentAd = if (type == AdRewardType.HINTS) hintAd else placeAd
+        val stateFlow = if (type == AdRewardType.HINTS) _hintAdState else _placeAdState
+        val unitId = if (type == AdRewardType.HINTS) hintAdUnitId else placeAdUnitId
+
+        if (currentAd != null) {
+            stateFlow.value = RewardedAdState.Ready
             return
         }
-        if (_adState.value is RewardedAdState.Loading) return
-        _adState.value = RewardedAdState.Loading
+        if (stateFlow.value is RewardedAdState.Loading) return
+        stateFlow.value = RewardedAdState.Loading
 
-        val request = AdRequest.Builder().build()
         RewardedAd.load(
             appContext,
-            adUnitId,
-            request,
+            unitId,
+            AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
-                    rewardedAd = ad
-                    _adState.value = RewardedAdState.Ready
+                    if (type == AdRewardType.HINTS) hintAd = ad else placeAd = ad
+                    stateFlow.value = RewardedAdState.Ready
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
-                    rewardedAd = null
-                    _adState.value = RewardedAdState.Failed(error.message)
+                    if (type == AdRewardType.HINTS) hintAd = null else placeAd = null
+                    stateFlow.value = RewardedAdState.Failed(error.message)
                 }
             }
         )
     }
 
-    fun showAdForHints(
+    fun showAdForReward(
         activity: Activity,
-        hintsPerAd: Int = HINTS_REWARD_COUNT,
+        type: AdRewardType,
         onRewardEarned: (Int) -> Unit,
         onDismissed: () -> Unit = {},
         onUnavailable: (String) -> Unit = {}
     ) {
-        val ad = rewardedAd
+        val ad = if (type == AdRewardType.HINTS) hintAd else placeAd
+        val stateFlow = if (type == AdRewardType.HINTS) _hintAdState else _placeAdState
+        val rewardAmount = if (type == AdRewardType.HINTS) HINTS_REWARD_COUNT else PLACE_REWARD_COUNT
+
         if (ad == null) {
-            preload()
+            preload(type)
             onUnavailable("Ad is loading — please make sure you're online and try again in a moment.")
             return
         }
@@ -72,27 +94,28 @@ class RewardedAdManager(context: Context) {
         var earned = false
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
-                rewardedAd = null
-                _adState.value = RewardedAdState.Idle
-                preload()
+                if (type == AdRewardType.HINTS) hintAd = null else placeAd = null
+                stateFlow.value = RewardedAdState.Idle
+                preload(type)
                 if (!earned) onDismissed()
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                rewardedAd = null
-                _adState.value = RewardedAdState.Failed(adError.message)
-                preload()
+                if (type == AdRewardType.HINTS) hintAd = null else placeAd = null
+                stateFlow.value = RewardedAdState.Failed(adError.message)
+                preload(type)
                 onUnavailable("Unable to play ad: ${adError.message}")
             }
         }
 
         ad.show(activity) {
             earned = true
-            onRewardEarned(hintsPerAd)
+            onRewardEarned(rewardAmount)
         }
     }
 
     companion object {
         const val HINTS_REWARD_COUNT = 2
+        const val PLACE_REWARD_COUNT = 1
     }
 }

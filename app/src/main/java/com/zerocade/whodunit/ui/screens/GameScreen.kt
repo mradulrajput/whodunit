@@ -33,14 +33,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.PersonPinCircle
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -89,7 +89,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun GameScreen(
     state: GamePlayUiState,
-    adState: RewardedAdState,
+    hintAdState: RewardedAdState,
+    placeAdState: RewardedAdState,
     onBack: () -> Unit,
     onOpenCases: () -> Unit,
     onShowHowToPlay: () -> Unit,
@@ -100,12 +101,15 @@ fun GameScreen(
     onClearBoard: () -> Unit,
     onSubmit: () -> Unit,
     onUseHint: () -> Unit,
-    onDismissHintBanner: () -> Unit,
+    onUsePlacePerson: () -> Unit,
+    onDismissNotice: () -> Unit,
     onOpenExplanation: () -> Unit,
     onNextCase: () -> Unit,
     onCompleteTransition: () -> Unit,
     onDismissOutOfHints: () -> Unit,
-    onWatchAdForHints: () -> Unit
+    onDismissOutOfPlace: () -> Unit,
+    onWatchAdForHints: () -> Unit,
+    onWatchAdForPlace: () -> Unit
 ) {
     val puzzle = state.activeCase ?: return
     val solvedRecord: SolvedRecord? = state.progress.solvedCases[puzzle.id]
@@ -122,15 +126,15 @@ fun GameScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Bar
+            // Minimal, Clean Top Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = WhodunitColors.Ink)
                 }
 
@@ -141,75 +145,91 @@ fun GameScreen(
                     ) {
                         Text(
                             text = "Case #${puzzle.id}",
-                            color = WhodunitColors.SelPurple,
+                            color = venueTheme.accent,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                         DifficultyBadge(puzzle.tier.label)
                     }
                     Text(
                         text = puzzle.venue,
                         color = WhodunitColors.Ink,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Hint pill
+                // Compact Hint & Place Badges
                 Surface(
                     color = WhodunitColors.GoldHintSoft,
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.5f)),
-                    modifier = Modifier.clickable { onUseHint() }
+                    border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.4f)),
+                    modifier = Modifier.clickable(enabled = !isFinished) { onUseHint() }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(Icons.Rounded.Lightbulb, contentDescription = "Hints", tint = WhodunitColors.GoldHint, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Lightbulb, contentDescription = "Hints", tint = WhodunitColors.GoldHint, modifier = Modifier.size(14.dp))
                         Text(
                             text = "${state.progress.hintsRemaining}",
                             color = WhodunitColors.GoldHint,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                IconButton(onClick = onShowHowToPlay, modifier = Modifier.size(36.dp)) {
+                Surface(
+                    color = WhodunitColors.PlaceBlueSoft,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, WhodunitColors.PlaceBlue.copy(alpha = 0.4f)),
+                    modifier = Modifier.clickable(enabled = !isFinished) { onUsePlacePerson() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(Icons.Rounded.PersonPinCircle, contentDescription = "Place a person", tint = WhodunitColors.PlaceBlue, modifier = Modifier.size(14.dp))
+                        Text(
+                            text = "${state.progress.placeRemaining}",
+                            color = WhodunitColors.PlaceBlue,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                IconButton(onClick = onShowHowToPlay, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Rules", tint = WhodunitColors.Muted)
                 }
             }
 
-            // Layout rule & progress bar pill
-            Surface(
-                color = WhodunitColors.Surface,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, WhodunitColors.Line),
-                modifier = Modifier.fillMaxWidth()
+            // Compact 1-line layout rule strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${puzzle.cols}×${puzzle.rows} · ${puzzle.layoutRuleLabel}",
-                        color = WhodunitColors.Muted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "${if (isFinished) puzzle.peopleCount else placedCount}/${puzzle.peopleCount} placed",
-                        color = WhodunitColors.Ink,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    text = "${puzzle.cols}×${puzzle.rows} · ${puzzle.layoutRuleLabel}",
+                    color = WhodunitColors.Muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "${if (isFinished) puzzle.peopleCount else placedCount}/${puzzle.peopleCount}",
+                    color = WhodunitColors.Ink,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             // Verdict Banner (when finished)
@@ -222,6 +242,7 @@ fun GameScreen(
                     VerdictCard(
                         puzzle = puzzle,
                         solved = solvedRecord,
+                        milestoneReward = state.lastMilestoneReward,
                         onOpenExplanation = onOpenExplanation,
                         onNextCase = onNextCase,
                         onOpenCases = onOpenCases
@@ -238,7 +259,7 @@ fun GameScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
@@ -258,8 +279,8 @@ fun GameScreen(
                                     border = BorderStroke(
                                         width = if (isSel) 1.6.dp else 1.dp,
                                         color = when {
-                                            isSel -> WhodunitColors.SelPurple
-                                            isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.6f)
+                                            isSel -> WhodunitColors.PrimaryPurple
+                                            isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.7f)
                                             else -> WhodunitColors.Line
                                         }
                                     ),
@@ -273,15 +294,15 @@ fun GameScreen(
                                         if (idx < state.avatars.size) {
                                             SuspectAvatar(
                                                 style = state.avatars[idx],
-                                                ringColor = if (isVictim) WhodunitColors.AccentCoral else if (isPlaced) Color.White else WhodunitColors.Muted,
-                                                ringWidthDp = 1.5f,
+                                                ringColor = if (isVictim) WhodunitColors.AccentCoral else if (isPlaced) WhodunitColors.OkGreen else WhodunitColors.Line,
+                                                ringWidthDp = 1.6f,
                                                 dimmed = !isPlaced,
-                                                modifier = Modifier.size(26.dp)
+                                                modifier = Modifier.size(24.dp)
                                             )
                                         }
                                         Text(
                                             text = name,
-                                            color = WhodunitColors.Ink,
+                                            color = if (isSel) WhodunitColors.PrimaryPurple else WhodunitColors.Ink,
                                             fontSize = 13.sp,
                                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                         )
@@ -290,13 +311,12 @@ fun GameScreen(
                             }
                         }
 
-                        // Active suspect clues summary
                         if (state.markMode) {
                             Text(
-                                text = "Pencil mode on — tap any empty square to draw an animated × mark.",
-                                color = WhodunitColors.SelPurple,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
+                                text = "Pencil mode: tap squares to cross them out.",
+                                color = WhodunitColors.PrimaryPurple,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         } else {
                             val p = state.selectedPerson.coerceIn(0, puzzle.people.lastIndex)
@@ -305,50 +325,51 @@ fun GameScreen(
                             Text(
                                 text = buildAnnotatedString {
                                     withStyle(SpanStyle(color = WhodunitColors.Ink, fontWeight = FontWeight.Bold)) {
-                                        append("Placing $who${if (p == puzzle.victim) " (victim)" else ""}: ")
+                                        append("$who${if (p == puzzle.victim) " (victim)" else ""}: ")
                                     }
                                     withStyle(SpanStyle(color = WhodunitColors.Muted)) {
                                         append(myClues.joinToString(" ") { "$who ${WhodunitEngine.clueText(it, puzzle)}" })
                                     }
                                 },
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp
                             )
                         }
                     }
                 }
             }
 
-            // Active Hint Callout
-            AnimatedVisibility(visible = state.activeHint != null) {
-                state.activeHint?.let { hint ->
+            // Active Hint / Place Notice Banner
+            AnimatedVisibility(visible = state.activeNotice != null) {
+                state.activeNotice?.let { msg ->
                     Surface(
                         color = WhodunitColors.GoldHintSoft,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.6f)),
+                        border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = WhodunitColors.GoldHint, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = WhodunitColors.GoldHint, modifier = Modifier.size(16.dp))
                             Text(
-                                text = hint.reason,
-                                color = Color(0xFFFEF3C7),
-                                fontSize = 13.sp,
+                                text = msg,
+                                color = WhodunitColors.Ink,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(onClick = onDismissHintBanner, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = WhodunitColors.GoldHint, modifier = Modifier.size(16.dp))
+                            IconButton(onClick = onDismissNotice, modifier = Modifier.size(22.dp)) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = WhodunitColors.GoldHint, modifier = Modifier.size(15.dp))
                             }
                         }
                     }
                 }
             }
 
-            // Floor-plan Board Panel
+            // Crisp White Board Card
             Surface(
                 color = WhodunitColors.Surface,
                 shape = RoundedCornerShape(18.dp),
@@ -357,7 +378,7 @@ fun GameScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     FloorPlanBoard(
                         puzzle = puzzle,
@@ -370,64 +391,64 @@ fun GameScreen(
                         isFinished = isFinished,
                         guess = solvedRecord?.guess,
                         hintedPeople = state.hintedPeople,
+                        highlightedCells = state.highlightedCells,
                         roomPalette = venueTheme.roomPalette,
+                        hapticsEnabled = state.progress.hapticsEnabled,
                         interactive = !isFinished,
                         onCellTap = onTapCell
                     )
 
-                    // Room Legend
+                    // Compact Room Swatches
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         puzzle.roomNames.forEachIndexed { idx, roomName ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 RoomFloorCanvas(
                                     roomIndex = idx,
                                     palette = venueTheme.roomPalette,
                                     modifier = Modifier
-                                        .size(20.dp)
+                                        .size(16.dp)
                                         .clip(RoundedCornerShape(4.dp))
-                                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+                                        .border(1.dp, WhodunitColors.Wall.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
                                 )
-                                Text(text = roomName, color = WhodunitColors.Ink, fontSize = 12.sp)
+                                Text(text = roomName, color = WhodunitColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
 
-                    // Furniture Legend
-                    val presentTypes = remember(puzzle.id) {
-                        puzzle.obj.filterNotNull().distinct()
-                    }
+                    // Compact Furniture Legend
+                    val presentTypes = remember(puzzle.id) { puzzle.obj.filterNotNull().distinct() }
                     if (presentTypes.isNotEmpty()) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             presentTypes.forEach { fType ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     if (fType == FurnitureType.BED) {
-                                        WideBedLegendArt(modifier = Modifier.size(width = 40.dp, height = 20.dp))
+                                        WideBedLegendArt(modifier = Modifier.size(width = 34.dp, height = 17.dp))
                                     } else {
-                                        FurnitureArt(type = fType, modifier = Modifier.size(22.dp))
+                                        FurnitureArt(type = fType, modifier = Modifier.size(18.dp))
                                     }
                                     Text(
                                         text = if (fType.blocks) "${fType.label.lowercase()} (blocks)" else fType.label.lowercase(),
                                         color = WhodunitColors.Muted,
-                                        fontSize = 12.sp
+                                        fontSize = 11.sp
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Action Buttons (while playing)
+                    // Clean 4-Action Toolbar + Clear/Submit
                     if (!isFinished) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -439,7 +460,7 @@ fun GameScreen(
                                 active = false,
                                 enabled = state.canUndo,
                                 onClick = onUndo,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(0.95f)
                             )
                             ToolToggleButton(
                                 label = "Pencil ×",
@@ -450,64 +471,80 @@ fun GameScreen(
                                 modifier = Modifier.weight(1.1f)
                             )
                             ToolToggleButton(
-                                label = if (state.progress.hintsRemaining > 0) "Hint" else "+Hints",
+                                label = "Hint",
                                 icon = Icons.Rounded.Lightbulb,
                                 active = false,
                                 enabled = true,
                                 tintOverride = WhodunitColors.GoldHint,
                                 onClick = onUseHint,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(0.9f)
                             )
                             ToolToggleButton(
-                                label = "Clear",
-                                icon = Icons.Rounded.DeleteSweep,
+                                label = "Place",
+                                icon = Icons.Rounded.PersonPinCircle,
                                 active = false,
                                 enabled = true,
-                                onClick = onClearBoard,
-                                modifier = Modifier.weight(1f)
+                                tintOverride = WhodunitColors.PlaceBlue,
+                                onClick = onUsePlacePerson,
+                                modifier = Modifier.weight(0.95f)
                             )
                         }
 
-                        Button(
-                            onClick = onSubmit,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.armedSubmit) WhodunitColors.AccentCoral else WhodunitColors.PrimaryPurple,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = if (state.armedSubmit) {
-                                    "Tap again to submit for good"
-                                } else {
-                                    "Submit ($placedCount/${puzzle.peopleCount} placed)"
-                                },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            OutlinedButton(
+                                onClick = onClearBoard,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, WhodunitColors.Line),
+                                modifier = Modifier.height(46.dp)
+                            ) {
+                                Text("Clear", color = WhodunitColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            Button(
+                                onClick = onSubmit,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (state.armedSubmit) WhodunitColors.AccentCoral else WhodunitColors.PrimaryPurple,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                Text(
+                                    text = if (state.armedSubmit) {
+                                        "Tap again to lock in"
+                                    } else {
+                                        "Submit ($placedCount/${puzzle.peopleCount})"
+                                    },
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
 
                         if (state.statusMessage.isNotEmpty()) {
                             Text(
                                 text = state.statusMessage,
-                                color = WhodunitColors.Muted,
-                                fontSize = 12.sp
+                                color = WhodunitColors.AccentCoral,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
                 }
             }
 
-            // Statements / Dossiers List
+            // Statements List
             Text(
                 text = "Statements",
                 color = WhodunitColors.Ink,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 4.dp)
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 2.dp)
             )
 
             puzzle.people.forEachIndexed { pIdx, name ->
@@ -528,7 +565,7 @@ fun GameScreen(
                         }
                     }
                     placedCell != null -> WhodunitEngine.squareLabel(placedCell, puzzle.cols)
-                    else -> "not placed"
+                    else -> "—"
                 }
 
                 Surface(
@@ -537,7 +574,7 @@ fun GameScreen(
                     border = BorderStroke(
                         width = if (isSel) 1.6.dp else 1.dp,
                         color = when {
-                            isSel -> WhodunitColors.SelPurple
+                            isSel -> WhodunitColors.PrimaryPurple
                             isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.7f)
                             else -> WhodunitColors.Line
                         }
@@ -554,14 +591,14 @@ fun GameScreen(
                         if (pIdx < state.avatars.size) {
                             SuspectAvatar(
                                 style = state.avatars[pIdx],
-                                ringColor = if (isVictim) WhodunitColors.AccentCoral else if (placedCell != null) Color.White else WhodunitColors.Muted,
+                                ringColor = if (isVictim) WhodunitColors.AccentCoral else if (placedCell != null) WhodunitColors.OkGreen else WhodunitColors.Line,
                                 ringWidthDp = 1.8f,
                                 dimmed = placedCell == null && !isFinished,
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(38.dp)
                             )
                         }
 
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -586,11 +623,7 @@ fun GameScreen(
                             }
 
                             myClues.forEach { cl ->
-                                val eval = if (isFinished) {
-                                    ClueEval.TRUE
-                                } else {
-                                    WhodunitEngine.clueState(cl, state.pos, puzzle)
-                                }
+                                val eval = if (isFinished) ClueEval.TRUE else WhodunitEngine.clueState(cl, state.pos, puzzle)
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.Top
@@ -623,73 +656,35 @@ fun GameScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
         }
 
-        // Out of Hints -> Watch Rewarded Ad Dialog
+        // Dialog 1: Out of Hints -> Short Rewarded Ad (+2 Hints)
         if (state.showOutOfHintsDialog) {
-            Dialog(onDismissRequest = onDismissOutOfHints) {
-                Surface(
-                    color = WhodunitColors.Surface,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .background(WhodunitColors.GoldHintSoft),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = WhodunitColors.GoldHint, modifier = Modifier.size(28.dp))
-                        }
+            AdRefillDialog(
+                title = "Out of Hints",
+                body = "You've used all your hints. Watch a short video ad to unlock +2 more hints!",
+                buttonText = if (hintAdState is RewardedAdState.Loading) "Loading Ad..." else "Watch Ad (+2 Hints)",
+                accentBg = WhodunitColors.GoldHintSoft,
+                accentColor = WhodunitColors.GoldHint,
+                icon = Icons.Rounded.Lightbulb,
+                onWatchAd = onWatchAdForHints,
+                onDismiss = onDismissOutOfHints
+            )
+        }
 
-                        Text(
-                            text = "Need More Hints?",
-                            color = WhodunitColors.Ink,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "You're out of hints. Watch a short video ad to get +2 instant detective hints!",
-                            color = WhodunitColors.Muted,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        )
-
-                        Button(
-                            onClick = onWatchAdForHints,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = WhodunitColors.GoldHint,
-                                contentColor = Color(0xFF1A1204)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Icon(Icons.Rounded.PlayCircle, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = when (adState) {
-                                    is RewardedAdState.Loading -> "Loading Ad..."
-                                    is RewardedAdState.Ready -> "Watch Ad (+2 Hints)"
-                                    else -> "Watch Ad (+2 Hints)"
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        TextButton(onClick = onDismissOutOfHints) {
-                            Text("Maybe Later", color = WhodunitColors.Muted)
-                        }
-                    }
-                }
-            }
+        // Dialog 2: Out of Place a Person -> Longer Rewarded Ad (+1 Place a Person)
+        if (state.showOutOfPlaceDialog) {
+            AdRefillDialog(
+                title = "Out of \"Place a Person\"",
+                body = "You've used all your Place a Person charges. Watch a longer video ad to earn +1 Place a Person!",
+                buttonText = if (placeAdState is RewardedAdState.Loading) "Loading Ad..." else "Watch Longer Ad (+1 Place)",
+                accentBg = WhodunitColors.PlaceBlueSoft,
+                accentColor = WhodunitColors.PlaceBlue,
+                icon = Icons.Rounded.PersonPinCircle,
+                onWatchAd = onWatchAdForPlace,
+                onDismiss = onDismissOutOfPlace
+            )
         }
 
         // Smooth Case-to-Case Transition Overlay
@@ -703,9 +698,78 @@ fun GameScreen(
 }
 
 @Composable
+private fun AdRefillDialog(
+    title: String,
+    body: String,
+    buttonText: String,
+    accentBg: Color,
+    accentColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onWatchAd: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = WhodunitColors.Surface,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.5.dp, WhodunitColors.Line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(accentBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(28.dp))
+                }
+
+                Text(
+                    text = title,
+                    color = WhodunitColors.Ink,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = body,
+                    color = WhodunitColors.Muted,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+
+                Button(
+                    onClick = onWatchAd,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.PlayCircle, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = buttonText, fontWeight = FontWeight.Bold)
+                }
+
+                TextButton(onClick = onDismiss) {
+                    Text("Maybe Later", color = WhodunitColors.Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun VerdictCard(
     puzzle: PuzzleCase,
     solved: SolvedRecord,
+    milestoneReward: String?,
     onOpenExplanation: () -> Unit,
     onNextCase: () -> Unit,
     onOpenCases: () -> Unit
@@ -740,25 +804,44 @@ private fun VerdictCard(
                 Text(
                     text = if (solved.won) "Case Closed!" else "The Case Went Cold",
                     color = borderColor,
-                    fontSize = 21.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
 
             Text(
                 text = if (solved.won) {
-                    "Sharp deduction! $murderer was alone with $victim in the $roomName."
+                    "Sharp work! $murderer was alone with $victim in the $roomName."
                 } else {
-                    "You placed $rightCount/${puzzle.peopleCount} suspects correctly. The board now shows the true positions: $murderer killed $victim in the $roomName."
+                    "You placed $rightCount/${puzzle.peopleCount} suspects right. $murderer killed $victim in the $roomName."
                 },
                 color = WhodunitColors.Ink,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
 
+            if (milestoneReward != null) {
+                Surface(
+                    color = WhodunitColors.GoldHintSoft,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, WhodunitColors.GoldHint)
+                ) {
+                    Text(
+                        text = milestoneReward,
+                        color = WhodunitColors.GoldHint,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
             Button(
                 onClick = onNextCase,
-                colors = ButtonDefaults.buttonColors(containerColor = WhodunitColors.PrimaryPurple),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = WhodunitColors.PrimaryPurple,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {
@@ -773,6 +856,7 @@ private fun VerdictCard(
             ) {
                 OutlinedButton(
                     onClick = onOpenExplanation,
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, borderColor.copy(alpha = 0.6f)),
                     modifier = Modifier.weight(1.3f)
@@ -784,11 +868,12 @@ private fun VerdictCard(
 
                 OutlinedButton(
                     onClick = onOpenCases,
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, WhodunitColors.Line),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("All Cases", color = WhodunitColors.Ink, fontSize = 13.sp)
+                    Text("Cases Grid", color = WhodunitColors.Ink, fontSize = 13.sp)
                 }
             }
         }
@@ -805,39 +890,41 @@ private fun ToolToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (active) WhodunitColors.SelSoft else WhodunitColors.BgDark
-    val border = if (active) WhodunitColors.SelPurple else WhodunitColors.Line
-    val fg = tintOverride ?: if (active) Color(0xFFE9D5FF) else if (enabled) WhodunitColors.Ink else WhodunitColors.Muted.copy(alpha = 0.45f)
+    val bg = if (active) WhodunitColors.PrimaryPurple else WhodunitColors.BgDark
+    val border = if (active) WhodunitColors.PrimaryPurple else WhodunitColors.Line
+    val fg = when {
+        active -> Color.White
+        tintOverride != null -> tintOverride
+        enabled -> WhodunitColors.Ink
+        else -> WhodunitColors.Muted.copy(alpha = 0.45f)
+    }
 
     Surface(
         color = bg,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, border),
         modifier = modifier
-            .height(42.dp)
+            .height(40.dp)
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(3.dp))
             Text(
                 text = label,
                 color = fg,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
         }
     }
 }
 
-/**
- * Smooth animated dossier transition card shown between solved cases.
- */
 @Composable
 private fun CaseTransitionOverlay(
     nextCase: PuzzleCase,
@@ -848,23 +935,24 @@ private fun CaseTransitionOverlay(
     val alphaAnim = remember { Animatable(0f) }
 
     LaunchedEffect(nextCase.id) {
-        alphaAnim.animateTo(1f, tween(220))
-        scaleAnim.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
-        delay(550)
-        alphaAnim.animateTo(0f, tween(180))
+        alphaAnim.animateTo(1f, tween(200))
+        scaleAnim.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+        delay(500)
+        alphaAnim.animateTo(0f, tween(160))
         onComplete()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(nextTheme.bgMid.copy(alpha = 0.95f * alphaAnim.value)),
+            .background(nextTheme.bgTop.copy(alpha = 0.96f * alphaAnim.value)),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             color = WhodunitColors.Surface,
             shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.5.dp, nextTheme.glowPrimary),
+            border = BorderStroke(2.dp, nextTheme.accent),
+            shadowElevation = 6.dp,
             modifier = Modifier
                 .fillMaxWidth(0.84f)
                 .graphicsLayer {
@@ -879,8 +967,8 @@ private fun CaseTransitionOverlay(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "OPENING CASE FILE",
-                    color = nextTheme.glowPrimary,
+                    text = "NEXT CASE FILE",
+                    color = nextTheme.accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp
@@ -913,7 +1001,7 @@ private fun CaseTransitionOverlay(
                 }
                 Spacer(Modifier.height(4.dp))
                 LinearProgressIndicator(
-                    color = WhodunitColors.PrimaryPurple,
+                    color = nextTheme.accent,
                     trackColor = WhodunitColors.Line,
                     modifier = Modifier.fillMaxWidth(0.6f).clip(CircleShape)
                 )

@@ -110,3 +110,10 @@ data class HintSuggestion(
     val reason: String,
     val wasMisplacedFix: Boolean
 )
+
+data class ClueHint(
+    val personIndex: Int,
+    val message: String,
+    val highlightCells: List<Int> = emptyList(),
+    val crossOutCells: List<Int> = emptyList()
+)

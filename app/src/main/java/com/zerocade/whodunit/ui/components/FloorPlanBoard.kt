@@ -3,7 +3,6 @@ package com.zerocade.whodunit.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,17 +18,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,8 +55,9 @@ fun FloorPlanBoard(
     isFinished: Boolean,
     guess: List<Int>?,
     hintedPeople: Set<Int> = emptySet(),
-    highlightedCell: Int = -1,
+    highlightedCells: Set<Int> = emptySet(),
     roomPalette: List<Color> = WhodunitColors.RoomPalette,
+    hapticsEnabled: Boolean = true,
     maxBoardWidthDp: Dp = 460.dp,
     interactive: Boolean = true,
     onCellTap: (Int) -> Unit = {},
@@ -79,7 +77,6 @@ fun FloorPlanBoard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Top column letters
             Row(
                 modifier = Modifier.padding(start = labelMargin + 6.dp),
                 horizontalArrangement = Arrangement.Start
@@ -94,14 +91,13 @@ fun FloorPlanBoard(
                             color = WhodunitColors.Muted,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
 
             Row(verticalAlignment = Alignment.Top) {
-                // Left row numbers
                 Column {
                     for (r in 0 until puzzle.rows) {
                         Box(
@@ -115,7 +111,7 @@ fun FloorPlanBoard(
                                 color = WhodunitColors.Muted,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -123,7 +119,6 @@ fun FloorPlanBoard(
 
                 Box(modifier = Modifier.width(6.dp))
 
-                // Grid
                 Column {
                     for (r in 0 until puzzle.rows) {
                         Row {
@@ -141,19 +136,17 @@ fun FloorPlanBoard(
                                     val occupant = pos.indexOf(cell).let { if (it >= 0) it else null }
                                     val furniture = puzzle.obj[cell]
                                     val isMarked = !isFinished && occupant == null && furniture?.blocks != true && (cell in marks)
-                                    val isHighlighted = cell == highlightedCell
+                                    val isHighlighted = cell in highlightedCells
 
                                     Box(
                                         modifier = Modifier
                                             .size(cellSize)
                                             .drawWithContent {
                                                 drawContent()
-                                                // Thin square grid outline
                                                 drawRect(
-                                                    color = Color.Black.copy(alpha = 0.48f),
-                                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                                                    color = Color.Black.copy(alpha = 0.25f),
+                                                    style = Stroke(width = 1.dp.toPx())
                                                 )
-                                                // Thick dark room walls
                                                 val wallW = 3.2.dp.toPx()
                                                 val wColor = WhodunitColors.Wall
                                                 if (wallTop) drawLine(wColor, Offset(0f, 0f), Offset(size.width, 0f), wallW)
@@ -163,7 +156,7 @@ fun FloorPlanBoard(
                                                 if (isHighlighted) {
                                                     drawRect(
                                                         color = WhodunitColors.GoldHint,
-                                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6.dp.toPx())
+                                                        style = Stroke(width = 3.dp.toPx())
                                                     )
                                                 }
                                             }
@@ -173,21 +166,21 @@ fun FloorPlanBoard(
                                                         interactionSource = remember { MutableInteractionSource() },
                                                         indication = null
                                                     ) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        if (hapticsEnabled) {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
                                                         onCellTap(cell)
                                                     }
                                                 } else mod
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        // Room floor texture
                                         RoomFloorCanvas(
                                             roomIndex = rm,
                                             palette = roomPalette,
                                             modifier = Modifier.fillMaxSize()
                                         )
 
-                                        // Furniture icon (dimmed slightly if someone stands on chair/bed)
                                         if (furniture != null) {
                                             val isBed = furniture.key == "bed"
                                             FurnitureArt(
@@ -200,7 +193,6 @@ fun FloorPlanBoard(
                                             )
                                         }
 
-                                        // Animated pencil cross
                                         if (!isFinished && occupant == null && furniture?.blocks != true) {
                                             AnimatedPencilCross(
                                                 marked = isMarked,
@@ -209,7 +201,6 @@ fun FloorPlanBoard(
                                             )
                                         }
 
-                                        // Wrong-guess ghost initials when solved as cold case
                                         if (isFinished && guess != null) {
                                             val ghosts = guess.mapIndexedNotNull { pIdx, gCell ->
                                                 if (gCell == cell && gCell != puzzle.solution[pIdx]) {
@@ -231,14 +222,13 @@ fun FloorPlanBoard(
                                             }
                                         }
 
-                                        // Suspect Avatar Piece
                                         if (occupant != null && occupant < avatars.size) {
                                             val isVictim = occupant == puzzle.victim
                                             val isMurderer = isFinished && occupant == puzzle.murderer
                                             val isClash = !isFinished && (occupant in clashes)
                                             val isSel = !isFinished && occupant == selectedPerson && !markMode
                                             val isWrongGuess = isFinished && guess != null && guess[occupant] != puzzle.solution[occupant]
-                                            val isHinted = occupant in hintedPeople
+                                            val isPlacedPowerup = occupant in hintedPeople
 
                                             val popScale by animateFloatAsState(
                                                 targetValue = 1f,
@@ -252,8 +242,8 @@ fun FloorPlanBoard(
                                             val ringColor = when {
                                                 isClash -> WhodunitColors.AccentCoral
                                                 isWrongGuess -> WhodunitColors.AccentCoral
-                                                isSel -> WhodunitColors.SelPurple
-                                                isHinted -> WhodunitColors.GoldHint
+                                                isSel -> WhodunitColors.PrimaryPurple
+                                                isPlacedPowerup -> WhodunitColors.PlaceBlue
                                                 isVictim -> WhodunitColors.AccentCoral
                                                 else -> Color.White
                                             }
@@ -267,7 +257,7 @@ fun FloorPlanBoard(
                                                     }
                                                     .let { m ->
                                                         if (isMurderer) {
-                                                            m.border(2.dp, WhodunitColors.AccentCoral, CircleShape).padding(2.dp)
+                                                            m.border(2.2.dp, WhodunitColors.AccentCoral, CircleShape).padding(2.dp)
                                                         } else m
                                                     },
                                                 contentAlignment = Alignment.Center
@@ -275,7 +265,7 @@ fun FloorPlanBoard(
                                                 SuspectAvatar(
                                                     style = avatars[occupant],
                                                     ringColor = ringColor,
-                                                    ringWidthDp = if (isSel || isClash || isHinted) 2.8f else 2f,
+                                                    ringWidthDp = if (isSel || isClash || isPlacedPowerup) 2.8f else 2f,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
                                             }
