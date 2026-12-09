@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Whodunit" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">@color/bg_dark</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+    </style>
+
+    <color name="bg_dark">#FF0B0B10</color>
+</resources>
