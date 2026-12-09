@@ -117,4 +117,22 @@ class WhodunitEngineTest {
         assertTrue(distinctMotifs.size >= 7)
         assertTrue(distinctBgTop.size >= 100)
     }
+
+    @Test
+    fun avatarsHaveHighPermutationDiversity() {
+        val cases = loadPack()
+        val allAvatars = cases.flatMap { c ->
+            val avs = WhodunitEngine.makeAvatars(c)
+            // No two suspects in the same case share a background color
+            assertEquals(c.peopleCount, avs.map { it.bgHex }.toSet().size)
+            avs
+        }
+        // Almost every generated character across 500 cases (~2800 suspects) should be unique
+        val uniqueAvatars = allAvatars.toSet()
+        assertTrue("Expected > 2500 unique avatars, got ${uniqueAvatars.size}", uniqueAvatars.size > 2500)
+        assertTrue(allAvatars.map { it.hairStyle }.toSet().size >= 10)
+        assertTrue(allAvatars.map { it.outfitStyle }.toSet().size == 5)
+        assertTrue(allAvatars.map { it.hatStyle }.toSet().size == 5)
+        assertTrue(allAvatars.map { it.eyewear }.toSet().size == 5)
+    }
 }

@@ -6,10 +6,27 @@ object WhodunitEngine {
     private val UNARY_TYPES = setOf("room", "notroom", "row", "col", "on", "floor", "next")
     private const val COL_LETTERS = "ABCDEFGH"
 
-    private val SKIN_COLORS = longArrayOf(0xFFF5D3B8, 0xFFE8B894, 0xFFC98E66, 0xFFA26A45, 0xFF7A4A2C, 0xFFF0C8A0)
-    private val HAIR_COLORS = longArrayOf(0xFF2B1D14, 0xFF5A3825, 0xFFA0612F, 0xFFD9A441, 0xFF1A1A1A, 0xFF9A9A9A, 0xFFB8432F)
-    private val SHIRT_COLORS = longArrayOf(0xFF1E3A8A, 0xFF7C2D12, 0xFF14532D, 0xFF581C87, 0xFF334155, 0xFF9D174D, 0xFF0F766E, 0xFFB45309)
-    private val AVATAR_BGS = longArrayOf(0xFF60A5FA, 0xFFF472B6, 0xFF34D399, 0xFFFBBF24, 0xFFA78BFA, 0xFFFB923C, 0xFF2DD4BF, 0xFFF87171)
+    private val SKIN_COLORS = longArrayOf(
+        0xFFFBE3D2, 0xFFF5D3B8, 0xFFE8B894, 0xFFD9A074, 0xFFC98E66,
+        0xFFB57850, 0xFFA26A45, 0xFF8C5535, 0xFF7A4A2C, 0xFF5D341D
+    )
+    private val HAIR_COLORS = longArrayOf(
+        0xFF2B1D14, 0xFF5A3825, 0xFFA0612F, 0xFFD9A441, 0xFF1A1A1A, 0xFF9A9A9A,
+        0xFFB8432F, 0xFFE6D2A2, 0xFF28355E, 0xFF5D294D, 0xFF7A2D28, 0xFF71665E
+    )
+    private val SHIRT_COLORS = longArrayOf(
+        0xFF1E3A8A, 0xFF7C2D12, 0xFF14532D, 0xFF581C87, 0xFF334155, 0xFF9D174D, 0xFF0F766E,
+        0xFFB45309, 0xFF0369A1, 0xFF4338CA, 0xFFBE123C, 0xFF15803D, 0xFF3F3F46, 0xFF6D28D9
+    )
+    private val ACCENT_COLORS = longArrayOf(
+        0xFFE11D48, 0xFFF59E0B, 0xFF0EA5E9, 0xFF10B981, 0xFFA855F7,
+        0xFFFB7185, 0xFFF97316, 0xFF14B8A6, 0xFFFACC15, 0xFFEC4899,
+        0xFF38BDF8, 0xFF84CC16, 0xFF6366F1, 0xFFF43F5E
+    )
+    private val AVATAR_BGS = longArrayOf(
+        0xFF60A5FA, 0xFFF472B6, 0xFF34D399, 0xFFFBBF24, 0xFFA78BFA, 0xFFFB923C, 0xFF2DD4BF,
+        0xFFF87171, 0xFF818CF8, 0xFFA3E635, 0xFF38BDF8, 0xFFE879F9, 0xFFFACC15, 0xFF4ADE80
+    )
 
     /** Bit-exact Mulberry32 PRNG matching engine.js. */
     fun rng(seed: UInt): () -> Double {
@@ -306,24 +323,78 @@ object WhodunitEngine {
     }
 
     fun makeAvatars(puzzle: PuzzleCase): List<AvatarStyle> {
-        val offset = (hash(puzzle.people.joinToString(",")) % AVATAR_BGS.size.toUInt()).toInt()
+        val caseRng = rng(hash("avatars:${puzzle.id}:${puzzle.seed}"))
+        val bgIndices = AVATAR_BGS.indices.toMutableList()
+        for (i in bgIndices.lastIndex downTo 1) {
+            val j = floor(caseRng() * (i + 1)).toInt()
+            val tmp = bgIndices[i]
+            bgIndices[i] = bgIndices[j]
+            bgIndices[j] = tmp
+        }
+
         return puzzle.people.mapIndexed { idx, name ->
-            val r = rng(hash("avatar:$name:${puzzle.seed}"))
-            fun <T> pick(arr: LongArray): Long = arr[floor(r() * arr.size).toInt().coerceIn(0, arr.size - 1)]
-            val skin = pick<Long>(SKIN_COLORS)
-            val hair = pick<Long>(HAIR_COLORS)
-            val shirt = pick<Long>(SHIRT_COLORS)
-            val style = floor(r() * 6).toInt().coerceIn(0, 5)
-            val glasses = r() < 0.3
-            val beard = style != 2 && style != 3 && r() < 0.25
+            val r = rng(hash("avatar:$name:${puzzle.seed}:$idx"))
+            fun pick(arr: LongArray): Long = arr[floor(r() * arr.size).toInt().coerceIn(0, arr.size - 1)]
+            val skin = pick(SKIN_COLORS)
+            val hair = pick(HAIR_COLORS)
+            val shirt = pick(SHIRT_COLORS)
+            val accent = pick(ACCENT_COLORS)
+            val hairStyle = floor(r() * 12).toInt().coerceIn(0, 11)
+            val outfitStyle = floor(r() * 5).toInt().coerceIn(0, 4)
+
+            val eyeRoll = r()
+            val eyewear = when {
+                eyeRoll < 0.56 -> 0 // None
+                eyeRoll < 0.72 -> 1 // Round glasses
+                eyeRoll < 0.85 -> 2 // Square glasses
+                eyeRoll < 0.94 -> 3 // Sunglasses
+                else -> 4           // Monocle
+            }
+
+            // Long/bun/bob/space-bun styles avoid beards most of the time; others get beard/mustache/goatee
+            val longHair = hairStyle in setOf(2, 3, 6, 8)
+            val facialRoll = r()
+            val facialHair = if (longHair || facialRoll < 0.65) {
+                0
+            } else {
+                when {
+                    facialRoll < 0.78 -> 1 // Full beard
+                    facialRoll < 0.90 -> 2 // Mustache
+                    else -> 3              // Goatee
+                }
+            }
+
+            val hatRoll = r()
+            val hatStyle = when {
+                hatRoll < 0.64 -> 0 // None
+                hatRoll < 0.74 -> 1 // Detective Fedora
+                hatRoll < 0.83 -> 2 // Beret
+                hatRoll < 0.92 -> 3 // Beanie
+                else -> 4           // Headband
+            }
+
+            val expression = floor(r() * 4).toInt().coerceIn(0, 3)
+            val detailRoll = r()
+            val detail = when {
+                detailRoll < 0.55 -> 0 // None
+                detailRoll < 0.72 -> 1 // Rosy cheeks
+                detailRoll < 0.86 -> 2 // Freckles
+                else -> 3              // Earrings
+            }
+
             AvatarStyle(
-                bgHex = AVATAR_BGS[(offset + idx) % AVATAR_BGS.size],
+                bgHex = AVATAR_BGS[bgIndices[idx % bgIndices.size]],
                 skinHex = skin,
                 hairHex = hair,
                 shirtHex = shirt,
-                hairStyle = style,
-                hasGlasses = glasses,
-                hasBeard = beard
+                accentHex = accent,
+                hairStyle = hairStyle,
+                outfitStyle = outfitStyle,
+                eyewear = eyewear,
+                facialHair = facialHair,
+                hatStyle = hatStyle,
+                expression = expression,
+                detail = detail
             )
         }
     }

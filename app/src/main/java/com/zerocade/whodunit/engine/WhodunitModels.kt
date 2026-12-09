@@ -56,9 +56,14 @@ data class AvatarStyle(
     val skinHex: Long,
     val hairHex: Long,
     val shirtHex: Long,
+    val accentHex: Long,
     val hairStyle: Int,
-    val hasGlasses: Boolean,
-    val hasBeard: Boolean
+    val outfitStyle: Int,
+    val eyewear: Int,
+    val facialHair: Int,
+    val hatStyle: Int,
+    val expression: Int,
+    val detail: Int
 )
 
 data class PuzzleCase(

@@ -321,15 +321,30 @@ fun SuspectAvatar(
             val hairColor = Color(style.hairHex)
             val skinColor = Color(style.skinHex)
             val shirtColor = Color(style.shirtHex)
+            val accentColor = Color(style.accentHex)
 
-            // Long back hair for style 2
-            if (style.hairStyle == 2) {
-                drawRoundRect(
-                    color = hairColor,
-                    topLeft = Offset(10.5f * u, 6.5f * u),
-                    size = Size(19f * u, 24f * u),
-                    cornerRadius = CornerRadius(9.5f * u)
-                )
+            // Back hair silhouettes
+            when (style.hairStyle) {
+                2 -> { // Long flowing hair
+                    drawRoundRect(
+                        color = hairColor,
+                        topLeft = Offset(10.2f * u, 6.5f * u),
+                        size = Size(19.6f * u, 24.5f * u),
+                        cornerRadius = CornerRadius(9.5f * u)
+                    )
+                }
+                8 -> { // Shoulder-length bob
+                    drawRoundRect(
+                        color = hairColor,
+                        topLeft = Offset(10.6f * u, 7.2f * u),
+                        size = Size(18.8f * u, 17.5f * u),
+                        cornerRadius = CornerRadius(8.5f * u)
+                    )
+                }
+                6 -> { // Twin space buns
+                    drawCircle(hairColor, radius = 3.8f * u, center = Offset(12.2f * u, 9.2f * u))
+                    drawCircle(hairColor, radius = 3.8f * u, center = Offset(27.8f * u, 9.2f * u))
+                }
             }
 
             // Shoulders / shirt
@@ -341,63 +356,198 @@ fun SuspectAvatar(
             }
             drawPath(shirt, shirtColor)
 
+            // Outfit details (collar+tie, bowtie, scarf, lapels)
+            when (style.outfitStyle) {
+                1 -> { // White collar + colorful tie
+                    val collarL = Path().apply {
+                        moveTo(16.5f * u, 27.5f * u); lineTo(20f * u, 31f * u); lineTo(15f * u, 31.5f * u); close()
+                    }
+                    val collarR = Path().apply {
+                        moveTo(23.5f * u, 27.5f * u); lineTo(20f * u, 31f * u); lineTo(25f * u, 31.5f * u); close()
+                    }
+                    drawPath(collarL, Color.White)
+                    drawPath(collarR, Color.White)
+                    val tie = Path().apply {
+                        moveTo(19f * u, 30.5f * u); lineTo(21f * u, 30.5f * u); lineTo(21.6f * u, 38.5f * u); lineTo(20f * u, 40f * u); lineTo(18.4f * u, 38.5f * u); close()
+                    }
+                    drawPath(tie, accentColor)
+                }
+                2 -> { // Bowtie
+                    val bowL = Path().apply {
+                        moveTo(20f * u, 29.8f * u); lineTo(16f * u, 28f * u); lineTo(16f * u, 31.6f * u); close()
+                    }
+                    val bowR = Path().apply {
+                        moveTo(20f * u, 29.8f * u); lineTo(24f * u, 28f * u); lineTo(24f * u, 31.6f * u); close()
+                    }
+                    drawPath(bowL, accentColor)
+                    drawPath(bowR, accentColor)
+                    drawCircle(accentColor, radius = 1.1f * u, center = Offset(20f * u, 29.8f * u))
+                }
+                3 -> { // Cozy scarf
+                    drawRoundRect(
+                        color = accentColor,
+                        topLeft = Offset(14.5f * u, 26.8f * u),
+                        size = Size(11f * u, 3.8f * u),
+                        cornerRadius = CornerRadius(1.8f * u)
+                    )
+                    drawRoundRect(
+                        color = accentColor,
+                        topLeft = Offset(21.2f * u, 29f * u),
+                        size = Size(3.6f * u, 9f * u),
+                        cornerRadius = CornerRadius(1.4f * u)
+                    )
+                }
+                4 -> { // Jacket lapels + inner shirt V
+                    val inner = Path().apply {
+                        moveTo(16.8f * u, 27.6f * u); lineTo(23.2f * u, 27.6f * u); lineTo(20f * u, 35.5f * u); close()
+                    }
+                    drawPath(inner, Color(0xFFF8FAFC))
+                }
+            }
+
             // Neck
             drawRect(skinColor, Offset(17f * u, 25f * u), Size(6f * u, 4.5f * u))
 
             // Face
             drawCircle(skinColor, radius = 8f * u, center = Offset(20f * u, 18f * u))
 
-            // Beard
-            if (style.hasBeard) {
-                val beard = Path().apply {
-                    moveTo(12.6f * u, 19.5f * u)
-                    cubicTo(13.4f * u, 25f * u, 16.6f * u, 27.5f * u, 20f * u, 27.5f * u)
-                    cubicTo(23.4f * u, 27.5f * u, 26.6f * u, 25f * u, 27.4f * u, 19.5f * u)
-                    cubicTo(25.8f * u, 21.6f * u, 23.1f * u, 22.3f * u, 20f * u, 22.3f * u)
-                    cubicTo(16.9f * u, 22.3f * u, 14.2f * u, 21.6f * u, 12.6f * u, 19.5f * u)
-                    close()
+            // Face / Ear details
+            when (style.detail) {
+                1 -> { // Rosy cheeks
+                    drawCircle(Color(0xFFF43F5E).copy(alpha = 0.28f), radius = 1.8f * u, center = Offset(15.2f * u, 20.6f * u))
+                    drawCircle(Color(0xFFF43F5E).copy(alpha = 0.28f), radius = 1.8f * u, center = Offset(24.8f * u, 20.6f * u))
                 }
-                drawPath(beard, hairColor)
+                2 -> { // Freckles
+                    val freckleCol = Color(0xFF7C3F23).copy(alpha = 0.45f)
+                    listOf(14.8f to 20.2f, 16f to 20.8f, 24f to 20.8f, 25.2f to 20.2f).forEach { (fx, fy) ->
+                        drawCircle(freckleCol, radius = 0.45f * u, center = Offset(fx * u, fy * u))
+                    }
+                }
+                3 -> { // Gold earrings
+                    drawCircle(Color(0xFFFACC15), radius = 1.0f * u, center = Offset(11.6f * u, 20.2f * u))
+                    drawCircle(Color(0xFFFACC15), radius = 1.0f * u, center = Offset(28.4f * u, 20.2f * u))
+                }
             }
 
-            // Front hair
-            if (style.hairStyle == 4) {
-                val puffs = listOf(
-                    13f to 13f, 15.5f to 10f, 20f to 8.8f, 24.5f to 10f, 27f to 13f
-                )
-                puffs.forEach { (cx, cy) ->
-                    drawCircle(hairColor, radius = 3.3f * u, center = Offset(cx * u, cy * u))
-                }
-            } else {
-                val frontHair = Path().apply {
-                    when (style.hairStyle) {
-                        1 -> {
-                            moveTo(12f * u, 18f * u)
-                            cubicTo(11.5f * u, 11.5f * u, 15f * u, 8f * u, 20f * u, 8f * u)
-                            cubicTo(25.5f * u, 8f * u, 28.5f * u, 11.5f * u, 28f * u, 18f * u)
-                            cubicTo(27f * u, 15f * u, 25f * u, 13f * u, 22f * u, 12.5f * u)
-                            cubicTo(20f * u, 14.5f * u, 16f * u, 15.5f * u, 12f * u, 18f * u)
-                        }
-                        5 -> {
-                            moveTo(12.5f * u, 15.5f * u)
-                            cubicTo(13.5f * u, 11.5f * u, 16.5f * u, 9f * u, 20f * u, 9f * u)
-                            cubicTo(23.5f * u, 9f * u, 26.5f * u, 11.5f * u, 27.5f * u, 15.5f * u)
-                            cubicTo(25.5f * u, 14f * u, 23f * u, 13.3f * u, 20f * u, 13.3f * u)
-                            cubicTo(17f * u, 13.3f * u, 14.5f * u, 14f * u, 12.5f * u, 15.5f * u)
-                        }
-                        else -> {
-                            moveTo(12f * u, 17f * u)
-                            cubicTo(12f * u, 11f * u, 15.5f * u, 8f * u, 20f * u, 8f * u)
-                            cubicTo(24.5f * u, 8f * u, 28f * u, 11f * u, 28f * u, 17f * u)
-                            cubicTo(26f * u, 14f * u, 23f * u, 12.5f * u, 20f * u, 12.5f * u)
-                            cubicTo(17f * u, 12.5f * u, 14f * u, 14f * u, 12f * u, 17f * u)
-                        }
+            // Facial hair
+            when (style.facialHair) {
+                1 -> { // Full beard
+                    val beard = Path().apply {
+                        moveTo(12.6f * u, 19.5f * u)
+                        cubicTo(13.4f * u, 25f * u, 16.6f * u, 27.5f * u, 20f * u, 27.5f * u)
+                        cubicTo(23.4f * u, 27.5f * u, 26.6f * u, 25f * u, 27.4f * u, 19.5f * u)
+                        cubicTo(25.8f * u, 21.6f * u, 23.1f * u, 22.3f * u, 20f * u, 22.3f * u)
+                        cubicTo(16.9f * u, 22.3f * u, 14.2f * u, 21.6f * u, 12.6f * u, 19.5f * u)
+                        close()
                     }
-                    close()
+                    drawPath(beard, hairColor)
                 }
-                drawPath(frontHair, hairColor)
-                if (style.hairStyle == 3) {
-                    drawCircle(hairColor, radius = 3.6f * u, center = Offset(20f * u, 7.5f * u))
+                2 -> { // Handlebar / neat mustache
+                    val stache = Path().apply {
+                        moveTo(16.4f * u, 21.2f * u)
+                        quadraticTo(18.2f * u, 19.8f * u, 20f * u, 20.9f * u)
+                        quadraticTo(21.8f * u, 19.8f * u, 23.6f * u, 21.2f * u)
+                        quadraticTo(21.8f * u, 22.0f * u, 20f * u, 21.5f * u)
+                        quadraticTo(18.2f * u, 22.0f * u, 16.4f * u, 21.2f * u)
+                        close()
+                    }
+                    drawPath(stache, hairColor)
+                }
+                3 -> { // Goatee
+                    val goatee = Path().apply {
+                        moveTo(18.2f * u, 23.8f * u)
+                        lineTo(21.8f * u, 23.8f * u)
+                        quadraticTo(21.2f * u, 26.8f * u, 20f * u, 27.0f * u)
+                        quadraticTo(18.8f * u, 26.8f * u, 18.2f * u, 23.8f * u)
+                        close()
+                    }
+                    drawPath(goatee, hairColor)
+                }
+            }
+
+            // Front hair (unless bald = 10)
+            when (style.hairStyle) {
+                4 -> { // Curly puffs
+                    listOf(13f to 13f, 15.5f to 10f, 20f to 8.8f, 24.5f to 10f, 27f to 13f).forEach { (cx, cy) ->
+                        drawCircle(hairColor, radius = 3.3f * u, center = Offset(cx * u, cy * u))
+                    }
+                }
+                7 -> { // Spiky hair
+                    val spikes = Path().apply {
+                        moveTo(12f * u, 16f * u)
+                        lineTo(13.5f * u, 9.5f * u); lineTo(16.5f * u, 12f * u)
+                        lineTo(20f * u, 7.5f * u); lineTo(23.5f * u, 12f * u)
+                        lineTo(26.5f * u, 9.5f * u); lineTo(28f * u, 16f * u)
+                        quadraticTo(24f * u, 12.5f * u, 20f * u, 13f * u)
+                        quadraticTo(16f * u, 12.5f * u, 12f * u, 16f * u)
+                        close()
+                    }
+                    drawPath(spikes, hairColor)
+                }
+                9 -> { // Pompadour / quiff
+                    drawCircle(hairColor, radius = 4.2f * u, center = Offset(21.5f * u, 10.2f * u))
+                    drawRoundRect(hairColor, Offset(13.2f * u, 9.2f * u), Size(13f * u, 4.5f * u), CornerRadius(2.2f * u))
+                }
+                10 -> { // Bald with subtle sheen
+                    drawCircle(Color.White.copy(alpha = 0.25f), radius = 1.4f * u, center = Offset(17.5f * u, 12.2f * u))
+                }
+                11 -> { // Wavy curls + side part
+                    listOf(12.8f to 14.5f, 15.2f to 11.2f, 19.2f to 10.2f, 23.6f to 10.6f, 27.1f to 13.8f).forEach { (cx, cy) ->
+                        drawCircle(hairColor, radius = 2.9f * u, center = Offset(cx * u, cy * u))
+                    }
+                }
+                else -> {
+                    val frontHair = Path().apply {
+                        when (style.hairStyle) {
+                            1 -> {
+                                moveTo(12f * u, 18f * u)
+                                cubicTo(11.5f * u, 11.5f * u, 15f * u, 8f * u, 20f * u, 8f * u)
+                                cubicTo(25.5f * u, 8f * u, 28.5f * u, 11.5f * u, 28f * u, 18f * u)
+                                cubicTo(27f * u, 15f * u, 25f * u, 13f * u, 22f * u, 12.5f * u)
+                                cubicTo(20f * u, 14.5f * u, 16f * u, 15.5f * u, 12f * u, 18f * u)
+                            }
+                            5 -> {
+                                moveTo(12.5f * u, 15.5f * u)
+                                cubicTo(13.5f * u, 11.5f * u, 16.5f * u, 9f * u, 20f * u, 9f * u)
+                                cubicTo(23.5f * u, 9f * u, 26.5f * u, 11.5f * u, 27.5f * u, 15.5f * u)
+                                cubicTo(25.5f * u, 14f * u, 23f * u, 13.3f * u, 20f * u, 13.3f * u)
+                                cubicTo(17f * u, 13.3f * u, 14.5f * u, 14f * u, 12.5f * u, 15.5f * u)
+                            }
+                            else -> {
+                                moveTo(12f * u, 17f * u)
+                                cubicTo(12f * u, 11f * u, 15.5f * u, 8f * u, 20f * u, 8f * u)
+                                cubicTo(24.5f * u, 8f * u, 28f * u, 11f * u, 28f * u, 17f * u)
+                                cubicTo(26f * u, 14f * u, 23f * u, 12.5f * u, 20f * u, 12.5f * u)
+                                cubicTo(17f * u, 12.5f * u, 14f * u, 14f * u, 12f * u, 17f * u)
+                            }
+                        }
+                        close()
+                    }
+                    drawPath(frontHair, hairColor)
+                    if (style.hairStyle == 3) {
+                        drawCircle(hairColor, radius = 3.6f * u, center = Offset(20f * u, 7.5f * u))
+                    }
+                }
+            }
+
+            // Hats & Headwear
+            when (style.hatStyle) {
+                1 -> { // Detective Fedora
+                    drawRoundRect(accentColor, Offset(13.5f * u, 6.2f * u), Size(13f * u, 6.2f * u), CornerRadius(2.2f * u))
+                    drawRect(Color(0xFF1E1B24), Offset(13.5f * u, 10.2f * u), Size(13f * u, 1.4f * u))
+                    drawRoundRect(accentColor, Offset(10f * u, 11.4f * u), Size(20f * u, 2.0f * u), CornerRadius(1f * u))
+                }
+                2 -> { // Beret
+                    drawOval(accentColor, Offset(12.2f * u, 7.0f * u), Size(16f * u, 6.2f * u))
+                    drawLine(accentColor, Offset(20f * u, 6.0f * u), Offset(20.6f * u, 7.4f * u), strokeWidth = 1.2f * u, cap = StrokeCap.Round)
+                }
+                3 -> { // Knit Beanie
+                    drawArc(accentColor, 180f, 180f, true, Offset(12.2f * u, 7.4f * u), Size(15.6f * u, 10f * u))
+                    drawRoundRect(accentColor, Offset(11.6f * u, 11.4f * u), Size(16.8f * u, 2.6f * u), CornerRadius(1.2f * u))
+                    drawCircle(Color.White, radius = 1.8f * u, center = Offset(20f * u, 6.6f * u))
+                }
+                4 -> { // Headband
+                    drawArc(accentColor, 195f, 150f, false, Offset(12.2f * u, 10.2f * u), Size(15.6f * u, 13f * u), style = Stroke(width = 1.8f * u, cap = StrokeCap.Round))
                 }
             }
 
@@ -406,19 +556,54 @@ fun SuspectAvatar(
             drawCircle(eyeColor, radius = 1.15f * u, center = Offset(17f * u, 18.6f * u))
             drawCircle(eyeColor, radius = 1.15f * u, center = Offset(23f * u, 18.6f * u))
 
-            // Smile
-            val smile = Path().apply {
-                moveTo(17.6f * u, 22.2f * u)
-                quadraticTo(20f * u, 23.6f * u, 22.4f * u, 22.2f * u)
+            // Mouth / Expression
+            val mouthColor = Color(0xFF6B2E22)
+            when (style.expression) {
+                1 -> { // Sly smirk
+                    val smirk = Path().apply {
+                        moveTo(18.0f * u, 22.4f * u)
+                        quadraticTo(20.8f * u, 23.0f * u, 22.8f * u, 21.6f * u)
+                    }
+                    drawPath(smirk, mouthColor, style = Stroke(width = 1.1f * u, cap = StrokeCap.Round))
+                }
+                2 -> { // Surprised 'o'
+                    drawCircle(mouthColor, radius = 1.1f * u, center = Offset(20f * u, 22.6f * u), style = Stroke(width = 1.0f * u))
+                }
+                3 -> { // Serious straight line
+                    drawLine(mouthColor, Offset(18f * u, 22.4f * u), Offset(22f * u, 22.4f * u), strokeWidth = 1.1f * u, cap = StrokeCap.Round)
+                }
+                else -> { // Warm smile
+                    val smile = Path().apply {
+                        moveTo(17.6f * u, 22.2f * u)
+                        quadraticTo(20f * u, 23.6f * u, 22.4f * u, 22.2f * u)
+                    }
+                    drawPath(smile, mouthColor, style = Stroke(width = 1.1f * u, cap = StrokeCap.Round))
+                }
             }
-            drawPath(smile, Color(0xFF6B2E22), style = Stroke(width = 1.1f * u, cap = StrokeCap.Round))
 
-            // Glasses
-            if (style.hasGlasses) {
-                val frame = Color(0xFF111111)
-                drawCircle(frame, radius = 2.5f * u, center = Offset(17f * u, 18.6f * u), style = Stroke(width = 0.9f * u))
-                drawCircle(frame, radius = 2.5f * u, center = Offset(23f * u, 18.6f * u), style = Stroke(width = 0.9f * u))
-                drawLine(frame, Offset(19.5f * u, 18.6f * u), Offset(20.5f * u, 18.6f * u), strokeWidth = 0.9f * u)
+            // Eyewear
+            val frame = Color(0xFF111111)
+            when (style.eyewear) {
+                1 -> { // Round glasses
+                    drawCircle(frame, radius = 2.5f * u, center = Offset(17f * u, 18.6f * u), style = Stroke(width = 0.9f * u))
+                    drawCircle(frame, radius = 2.5f * u, center = Offset(23f * u, 18.6f * u), style = Stroke(width = 0.9f * u))
+                    drawLine(frame, Offset(19.5f * u, 18.6f * u), Offset(20.5f * u, 18.6f * u), strokeWidth = 0.9f * u)
+                }
+                2 -> { // Square glasses
+                    drawRoundRect(frame, Offset(14.5f * u, 16.5f * u), Size(4.8f * u, 4.0f * u), CornerRadius(0.7f * u), style = Stroke(width = 0.9f * u))
+                    drawRoundRect(frame, Offset(20.7f * u, 16.5f * u), Size(4.8f * u, 4.0f * u), CornerRadius(0.7f * u), style = Stroke(width = 0.9f * u))
+                    drawLine(frame, Offset(19.3f * u, 18.4f * u), Offset(20.7f * u, 18.4f * u), strokeWidth = 0.9f * u)
+                }
+                3 -> { // Sunglasses
+                    drawRoundRect(frame, Offset(14.3f * u, 16.6f * u), Size(5.0f * u, 3.8f * u), CornerRadius(0.9f * u))
+                    drawRoundRect(frame, Offset(20.7f * u, 16.6f * u), Size(5.0f * u, 3.8f * u), CornerRadius(0.9f * u))
+                    drawLine(frame, Offset(19.3f * u, 18.2f * u), Offset(20.7f * u, 18.2f * u), strokeWidth = 1.1f * u)
+                }
+                4 -> { // Detective Monocle
+                    val gold = Color(0xFFD97706)
+                    drawCircle(gold, radius = 2.6f * u, center = Offset(23f * u, 18.6f * u), style = Stroke(width = 1.0f * u))
+                    drawLine(gold, Offset(25.6f * u, 19.2f * u), Offset(26.8f * u, 25.5f * u), strokeWidth = 0.7f * u)
+                }
             }
         }
     }
