@@ -169,16 +169,6 @@ fun HomeScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-
-            if (progress.totalSolvedCount > 0) {
-                Text(
-                    text = "${progress.totalSolvedCount} / 500 cases solved",
-                    color = WhodunitColors.Muted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-            }
         }
     }
 }
