@@ -51,6 +51,7 @@ data class GamePlayUiState(
     val hintsUsedInCase: Int = 0,
     val statusMessage: String = "",
     val showHowToPlay: Boolean = false,
+    val showTutorialSlides: Boolean = false,
     val showSettings: Boolean = false,
     val showExplanationSheet: Boolean = false,
     val showOutOfHintsDialog: Boolean = false,
@@ -116,6 +117,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         val updatedProgress = current.progress.copy(lastCaseId = caseId)
         store.save(updatedProgress)
 
+        val shouldShowTutorial = !current.progress.hasSeenTutorial
         _uiState.value = current.copy(
             screen = AppScreen.PLAY,
             progress = updatedProgress,
@@ -132,6 +134,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
             lastMilestoneReward = null,
             hintsUsedInCase = solved?.hintsUsed ?: 0,
             statusMessage = "",
+            showTutorialSlides = shouldShowTutorial,
             showExplanationSheet = false,
             showOutOfHintsDialog = false,
             showOutOfPlaceDialog = false,
@@ -515,6 +518,16 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
 
     fun setHowToPlayVisible(visible: Boolean) {
         _uiState.value = _uiState.value.copy(showHowToPlay = visible)
+    }
+
+    fun openTutorialSlides() {
+        _uiState.value = _uiState.value.copy(showHowToPlay = false, showTutorialSlides = true)
+    }
+
+    fun dismissTutorialSlides() {
+        val cur = _uiState.value.progress
+        val next = if (cur.hasSeenTutorial) cur else cur.copy(hasSeenTutorial = true).also { store.save(it) }
+        _uiState.value = _uiState.value.copy(progress = next, showTutorialSlides = false)
     }
 
     fun setSettingsVisible(visible: Boolean) {

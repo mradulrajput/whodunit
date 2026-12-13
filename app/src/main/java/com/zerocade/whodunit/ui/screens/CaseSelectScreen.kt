@@ -239,7 +239,7 @@ private fun CaseGridTile(
                         // Tiny crisp padlock icon in top-right
                         val lx = size.width - pad - 4.dp.toPx()
                         val ly = pad
-                        val lockCol = Color(0xFF9C96A6)
+                        val lockCol = Color(0xFF7B8298)
                         drawArc(
                             color = lockCol,
                             startAngle = 180f,

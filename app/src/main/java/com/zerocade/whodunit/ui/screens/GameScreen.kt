@@ -319,8 +319,8 @@ fun GameScreen(
 
                         if (state.markMode) {
                             Text(
-                                text = "Pencil mode: tap squares to cross them out.",
-                                color = WhodunitColors.PrimaryPurple,
+                                text = "Cross mode: tap squares to cross them out.",
+                                color = WhodunitColors.SelPurple,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -469,7 +469,7 @@ fun GameScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             ToolToggleButton(
-                                label = "Pencil ×",
+                                label = "Cross ×",
                                 icon = Icons.Rounded.Edit,
                                 active = state.markMode,
                                 enabled = true,
@@ -729,7 +729,7 @@ private fun AdRefillDialog(
                     onClick = onWatchAd,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentColor,
-                        contentColor = Color.White
+                        contentColor = Color(0xFF12141C)
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().height(48.dp)

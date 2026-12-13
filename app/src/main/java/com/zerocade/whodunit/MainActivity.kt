@@ -28,6 +28,7 @@ import com.zerocade.whodunit.ui.AppScreen
 import com.zerocade.whodunit.ui.WhodunitViewModel
 import com.zerocade.whodunit.ui.components.ExplanationWalkthroughDialog
 import com.zerocade.whodunit.ui.components.HowToPlayDialog
+import com.zerocade.whodunit.ui.components.OnboardingSlidesDialog
 import com.zerocade.whodunit.ui.components.SettingsDialog
 import com.zerocade.whodunit.ui.components.ZerocadeSplashOverlay
 import com.zerocade.whodunit.ui.screens.CaseSelectScreen
@@ -57,10 +58,10 @@ class MainActivity : ComponentActivity() {
                         navigationBarStyle = SystemBarStyle.dark(darkSplashBar)
                     )
                 } else {
-                    val lightBarColor = WhodunitColors.BgDark.toArgb()
+                    val semiDarkBar = WhodunitColors.BgDark.toArgb()
                     enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.light(lightBarColor, lightBarColor),
-                        navigationBarStyle = SystemBarStyle.light(lightBarColor, lightBarColor)
+                        statusBarStyle = SystemBarStyle.dark(semiDarkBar),
+                        navigationBarStyle = SystemBarStyle.dark(semiDarkBar)
                     )
                 }
             }
@@ -144,7 +145,16 @@ class MainActivity : ComponentActivity() {
                             }
 
                             if (state.showHowToPlay) {
-                                HowToPlayDialog(onDismiss = { viewModel.setHowToPlayVisible(false) })
+                                HowToPlayDialog(
+                                    onOpenSlides = { viewModel.openTutorialSlides() },
+                                    onDismiss = { viewModel.setHowToPlayVisible(false) }
+                                )
+                            }
+
+                            if (state.showTutorialSlides) {
+                                OnboardingSlidesDialog(
+                                    onDismiss = { viewModel.dismissTutorialSlides() }
+                                )
                             }
 
                             if (state.showSettings) {

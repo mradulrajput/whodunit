@@ -46,27 +46,27 @@ object VenueThemeResolver {
             else -> VenueMotif.MANOR_ARCH
         }
 
-        // Clean, flat pastel paper backgrounds (no dark gradients) with distinct per-case tint
-        val (basePaper, accent) = when (motif) {
-            VenueMotif.MANOR_ARCH -> Color(0xFFF6F1FA) to Color(0xFF7C3AED)
-            VenueMotif.RAIL_LINES -> Color(0xFFFAF4EB) to Color(0xFFD97706)
-            VenueMotif.NAUTICAL_SONAR -> Color(0xFFEEF6FB) to Color(0xFF0284C7)
-            VenueMotif.THEATER_SPOTLIGHT -> Color(0xFFFDF0F3) to Color(0xFFE11D48)
-            VenueMotif.BOTANICAL_RINGS -> Color(0xFFEEF8F2) to Color(0xFF16A34A)
-            VenueMotif.CELESTIAL_DOME -> Color(0xFFF0F2FC) to Color(0xFF4F46E5)
-            VenueMotif.GALLERY_FRAMES -> Color(0xFFF3F4F8) to Color(0xFF9333EA)
-            VenueMotif.ALPINE_CHEVRONS -> Color(0xFFFCF4EC) to Color(0xFFEA580C)
+        // Clean, flat semi-dark slate backgrounds with distinct per-case hue
+        val (baseSlate, accent) = when (motif) {
+            VenueMotif.MANOR_ARCH -> Color(0xFF201D2D) to Color(0xFFA78BFA)
+            VenueMotif.RAIL_LINES -> Color(0xFF241F1C) to Color(0xFFF59E0B)
+            VenueMotif.NAUTICAL_SONAR -> Color(0xFF19242E) to Color(0xFF38BDF8)
+            VenueMotif.THEATER_SPOTLIGHT -> Color(0xFF281C23) to Color(0xFFFB7185)
+            VenueMotif.BOTANICAL_RINGS -> Color(0xFF1A2521) to Color(0xFF34D399)
+            VenueMotif.CELESTIAL_DOME -> Color(0xFF1C2030) to Color(0xFF818CF8)
+            VenueMotif.GALLERY_FRAMES -> Color(0xFF1E222B) to Color(0xFFC084FC)
+            VenueMotif.ALPINE_CHEVRONS -> Color(0xFF24201E) to Color(0xFFFB923C)
         }
 
-        val secondaryPastels = listOf(
-            Color(0xFFFDF6EA),
-            Color(0xFFEFF8FA),
-            Color(0xFFF7F0FC),
-            Color(0xFFF2F9EF),
-            Color(0xFFFDF0F0)
+        val secondarySlates = listOf(
+            Color(0xFF27211C),
+            Color(0xFF19262B),
+            Color(0xFF251E2E),
+            Color(0xFF1D2720),
+            Color(0xFF291E22)
         )
-        val partner = secondaryPastels[(rand() * secondaryPastels.size).toInt().coerceIn(0, secondaryPastels.lastIndex)]
-        val flatBg = lerp(basePaper, partner, tintStrength * 0.45f)
+        val partner = secondarySlates[(rand() * secondarySlates.size).toInt().coerceIn(0, secondarySlates.lastIndex)]
+        val flatBg = lerp(baseSlate, partner, tintStrength * 0.55f)
 
         val roomPalette = WhodunitColors.RoomPalette.map { col ->
             lerp(col, accent, (0.04f + rand() * 0.08).toFloat())
