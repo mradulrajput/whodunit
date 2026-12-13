@@ -13,6 +13,7 @@ import com.zerocade.whodunit.engine.ClueEval
 import com.zerocade.whodunit.engine.PuzzleCase
 import com.zerocade.whodunit.engine.WhodunitEngine
 import com.zerocade.whodunit.services.AdRewardType
+import com.zerocade.whodunit.services.MusicPlayerManager
 import com.zerocade.whodunit.services.PlayGamesSyncManager
 import com.zerocade.whodunit.services.PlayGamesUiState
 import com.zerocade.whodunit.services.RewardedAdManager
@@ -64,6 +65,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
     private val store = ProgressStore(application)
     val playGamesManager = PlayGamesSyncManager(application)
     val rewardedAdManager = RewardedAdManager(application)
+    private val musicManager = MusicPlayerManager(application)
 
     private val allCases: List<PuzzleCase> = CaseRepository.loadAll(application)
     private val history = ArrayDeque<BoardSnapshot>()
@@ -81,6 +83,20 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
 
     init {
         rewardedAdManager.preloadAll()
+        musicManager.setEnabled(_uiState.value.progress.musicEnabled)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        musicManager.release()
+    }
+
+    fun onAppForeground() {
+        musicManager.onForeground()
+    }
+
+    fun onAppBackground() {
+        musicManager.onBackground()
     }
 
     fun openHome() {
@@ -513,6 +529,14 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         val cur = _uiState.value.progress
         val next = cur.copy(hapticsEnabled = enabled)
         store.save(next)
+        _uiState.value = _uiState.value.copy(progress = next)
+    }
+
+    fun toggleMusic(enabled: Boolean) {
+        val cur = _uiState.value.progress
+        val next = cur.copy(musicEnabled = enabled)
+        store.save(next)
+        musicManager.setEnabled(enabled)
         _uiState.value = _uiState.value.copy(progress = next)
     }
 

@@ -50,6 +50,7 @@ fun SettingsDialog(
     hintAdState: RewardedAdState,
     placeAdState: RewardedAdState,
     onToggleHaptics: (Boolean) -> Unit,
+    onToggleMusic: (Boolean) -> Unit,
     onPlayGamesAction: () -> Unit,
     onWatchAdHints: () -> Unit,
     onWatchAdPlace: () -> Unit,
@@ -172,30 +173,51 @@ fun SettingsDialog(
                     }
                 }
 
-                // Haptics toggle
+                // Audio & Haptics toggles
                 Surface(
                     color = WhodunitColors.BgDark,
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, WhodunitColors.Line),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Haptic Feedback", color = WhodunitColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Subtle vibration on taps", color = WhodunitColors.Muted, fontSize = 12.sp)
-                        }
-                        Switch(
-                            checked = progress.hapticsEnabled,
-                            onCheckedChange = onToggleHaptics,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = WhodunitColors.PrimaryPurple
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Background Music", color = WhodunitColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Original noir mystery lounge loop", color = WhodunitColors.Muted, fontSize = 12.sp)
+                            }
+                            Switch(
+                                checked = progress.musicEnabled,
+                                onCheckedChange = onToggleMusic,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = WhodunitColors.PrimaryPurple
+                                )
                             )
-                        )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Haptic Feedback", color = WhodunitColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Subtle vibration on taps", color = WhodunitColors.Muted, fontSize = 12.sp)
+                            }
+                            Switch(
+                                checked = progress.hapticsEnabled,
+                                onCheckedChange = onToggleHaptics,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = WhodunitColors.PrimaryPurple
+                                )
+                            )
+                        }
                     }
                 }
 

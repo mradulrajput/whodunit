@@ -23,6 +23,7 @@ data class PlayerProgressState(
     val hintsRemaining: Int = INITIAL_HINTS,
     val placeRemaining: Int = INITIAL_PLACE_CHARGES,
     val hapticsEnabled: Boolean = true,
+    val musicEnabled: Boolean = true,
     val hasSeenTutorial: Boolean = false,
     val streak: Int = 0,
     val bestStreak: Int = 0,
@@ -59,6 +60,7 @@ data class PlayerProgressState(
         root.put("hintsRemaining", hintsRemaining)
         root.put("placeRemaining", placeRemaining)
         root.put("hapticsEnabled", hapticsEnabled)
+        root.put("musicEnabled", musicEnabled)
         root.put("hasSeenTutorial", hasSeenTutorial)
         root.put("streak", streak)
         root.put("bestStreak", bestStreak)
@@ -141,6 +143,7 @@ data class PlayerProgressState(
                 hintsRemaining = root.optInt("hintsRemaining", INITIAL_HINTS).coerceAtLeast(0),
                 placeRemaining = root.optInt("placeRemaining", INITIAL_PLACE_CHARGES).coerceAtLeast(0),
                 hapticsEnabled = root.optBoolean("hapticsEnabled", true),
+                musicEnabled = root.optBoolean("musicEnabled", true),
                 hasSeenTutorial = root.optBoolean("hasSeenTutorial", false),
                 streak = root.optInt("streak", 0).coerceAtLeast(0),
                 bestStreak = root.optInt("bestStreak", 0).coerceAtLeast(0),
@@ -173,6 +176,7 @@ data class PlayerProgressState(
                 hintsRemaining = max(local.hintsRemaining, cloud.hintsRemaining),
                 placeRemaining = max(local.placeRemaining, cloud.placeRemaining),
                 hapticsEnabled = local.hapticsEnabled,
+                musicEnabled = local.musicEnabled,
                 hasSeenTutorial = local.hasSeenTutorial || cloud.hasSeenTutorial,
                 streak = max(local.streak, cloud.streak),
                 bestStreak = max(local.bestStreak, cloud.bestStreak),

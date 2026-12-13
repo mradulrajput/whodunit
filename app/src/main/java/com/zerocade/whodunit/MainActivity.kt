@@ -40,6 +40,16 @@ import com.zerocade.whodunit.ui.theme.WhodunitTheme
 class MainActivity : ComponentActivity() {
     private val viewModel: WhodunitViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.onAppForeground()
+    }
+
+    override fun onPause() {
+        viewModel.onAppBackground()
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -164,6 +174,7 @@ class MainActivity : ComponentActivity() {
                                     hintAdState = hintAdState,
                                     placeAdState = placeAdState,
                                     onToggleHaptics = { viewModel.toggleHaptics(it) },
+                                    onToggleMusic = { viewModel.toggleMusic(it) },
                                     onPlayGamesAction = {
                                         if (playGamesState.isSignedIn) {
                                             viewModel.syncPlayGames(this@MainActivity)
