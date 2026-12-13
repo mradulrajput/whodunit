@@ -10,22 +10,24 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,8 +67,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -82,11 +84,11 @@ import com.zerocade.whodunit.ui.components.FurnitureArt
 import com.zerocade.whodunit.ui.components.SuspectAvatar
 import com.zerocade.whodunit.ui.components.WideBedLegendArt
 import com.zerocade.whodunit.ui.theme.VenueBackdrop
+import com.zerocade.whodunit.ui.theme.VenueTheme
 import com.zerocade.whodunit.ui.theme.VenueThemeResolver
 import com.zerocade.whodunit.ui.theme.WhodunitColors
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GameScreen(
     state: GamePlayUiState,
@@ -122,535 +124,741 @@ fun GameScreen(
     val venueTheme = remember(puzzle.id, puzzle.venue) { VenueThemeResolver.resolve(puzzle) }
 
     VenueBackdrop(puzzle = puzzle, modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            // Clean 2-row Header: Row 1 = Back + Case # + Difficulty + Hint/Place pills + Rules; Row 2 = Full Case Name
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            val isTabletWide = maxWidth >= 720.dp
+            val boardMaxWidth = if (isTabletWide) {
+                (maxHeight - 280.dp).coerceIn(340.dp, 480.dp)
+            } else {
+                460.dp
+            }
+
+            if (isTabletWide) {
+                // Two-Pane Tablet / Landscape Layout
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 1140.dp)
+                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = WhodunitColors.Ink)
-                    }
-
-                    Text(
-                        text = "Case #${puzzle.id}",
-                        color = venueTheme.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
+                    CaseTopHeader(
+                        puzzle = puzzle,
+                        venueTheme = venueTheme,
+                        hintsRemaining = state.progress.hintsRemaining,
+                        placeRemaining = state.progress.placeRemaining,
+                        placedCount = placedCount,
+                        isFinished = isFinished,
+                        onBack = onBack,
+                        onUseHint = onUseHint,
+                        onUsePlacePerson = onUsePlacePerson,
+                        onShowHowToPlay = onShowHowToPlay
                     )
-                    DifficultyBadge(puzzle.tier.label)
 
-                    Spacer(Modifier.weight(1f))
-
-                    Surface(
-                        color = WhodunitColors.GoldHintSoft,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.45f)),
-                        modifier = Modifier.clickable(enabled = !isFinished) { onUseHint() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        // Left Pane: Picker + Board + Actions
+                        Column(
+                            modifier = Modifier
+                                .weight(1.08f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Rounded.Lightbulb, contentDescription = "Hints", tint = WhodunitColors.GoldHint, modifier = Modifier.size(14.dp))
-                            Text(
-                                text = "${state.progress.hintsRemaining}",
-                                color = WhodunitColors.GoldHint,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                            if (!isFinished) {
+                                SuspectPickerCard(
+                                    puzzle = puzzle,
+                                    state = state,
+                                    onSelectPerson = onSelectPerson
+                                )
+                            }
+                            NoticeBanner(
+                                activeNotice = state.activeNotice,
+                                onDismissNotice = onDismissNotice
+                            )
+                            BoardPanelCard(
+                                puzzle = puzzle,
+                                state = state,
+                                venueTheme = venueTheme,
+                                clashes = clashes,
+                                isFinished = isFinished,
+                                solvedRecord = solvedRecord,
+                                placedCount = placedCount,
+                                maxBoardWidthDp = boardMaxWidth,
+                                onTapCell = onTapCell,
+                                onUndo = onUndo,
+                                onToggleMarkMode = onToggleMarkMode,
+                                onClearBoard = onClearBoard,
+                                onSubmit = onSubmit
+                            )
+                        }
+
+                        // Right Pane: Verdict + Statements
+                        Column(
+                            modifier = Modifier
+                                .weight(0.92f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            AnimatedVisibility(
+                                visible = isFinished,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                if (solvedRecord != null) {
+                                    VerdictCard(
+                                        puzzle = puzzle,
+                                        solved = solvedRecord,
+                                        milestoneReward = state.lastMilestoneReward,
+                                        onOpenExplanation = onOpenExplanation,
+                                        onNextCase = onNextCase,
+                                        onOpenCases = onOpenCases
+                                    )
+                                }
+                            }
+                            StatementsSection(
+                                puzzle = puzzle,
+                                state = state,
+                                isFinished = isFinished,
+                                solvedRecord = solvedRecord,
+                                onSelectPerson = onSelectPerson
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Single-Column Phone / Narrow Layout
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 600.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    CaseTopHeader(
+                        puzzle = puzzle,
+                        venueTheme = venueTheme,
+                        hintsRemaining = state.progress.hintsRemaining,
+                        placeRemaining = state.progress.placeRemaining,
+                        placedCount = placedCount,
+                        isFinished = isFinished,
+                        onBack = onBack,
+                        onUseHint = onUseHint,
+                        onUsePlacePerson = onUsePlacePerson,
+                        onShowHowToPlay = onShowHowToPlay
+                    )
+
+                    AnimatedVisibility(
+                        visible = isFinished,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        if (solvedRecord != null) {
+                            VerdictCard(
+                                puzzle = puzzle,
+                                solved = solvedRecord,
+                                milestoneReward = state.lastMilestoneReward,
+                                onOpenExplanation = onOpenExplanation,
+                                onNextCase = onNextCase,
+                                onOpenCases = onOpenCases
                             )
                         }
                     }
 
-                    Surface(
-                        color = WhodunitColors.PlaceBlueSoft,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, WhodunitColors.PlaceBlue.copy(alpha = 0.45f)),
-                        modifier = Modifier.clickable(enabled = !isFinished) { onUsePlacePerson() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(Icons.Rounded.PersonPinCircle, contentDescription = "Place a person", tint = WhodunitColors.PlaceBlue, modifier = Modifier.size(14.dp))
-                            Text(
-                                text = "${state.progress.placeRemaining}",
-                                color = WhodunitColors.PlaceBlue,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    if (!isFinished) {
+                        SuspectPickerCard(
+                            puzzle = puzzle,
+                            state = state,
+                            onSelectPerson = onSelectPerson
+                        )
                     }
 
-                    IconButton(onClick = onShowHowToPlay, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Rules", tint = WhodunitColors.Muted)
-                    }
-                }
+                    NoticeBanner(
+                        activeNotice = state.activeNotice,
+                        onDismissNotice = onDismissNotice
+                    )
 
-                val titleSize = when {
-                    puzzle.venue.length > 34 -> 15.sp
-                    puzzle.venue.length > 28 -> 16.sp
-                    else -> 18.sp
+                    BoardPanelCard(
+                        puzzle = puzzle,
+                        state = state,
+                        venueTheme = venueTheme,
+                        clashes = clashes,
+                        isFinished = isFinished,
+                        solvedRecord = solvedRecord,
+                        placedCount = placedCount,
+                        maxBoardWidthDp = boardMaxWidth,
+                        onTapCell = onTapCell,
+                        onUndo = onUndo,
+                        onToggleMarkMode = onToggleMarkMode,
+                        onClearBoard = onClearBoard,
+                        onSubmit = onSubmit
+                    )
+
+                    StatementsSection(
+                        puzzle = puzzle,
+                        state = state,
+                        isFinished = isFinished,
+                        solvedRecord = solvedRecord,
+                        onSelectPerson = onSelectPerson
+                    )
+
+                    Spacer(Modifier.height(16.dp))
                 }
-                Text(
-                    text = puzzle.venue,
-                    color = WhodunitColors.Ink,
-                    fontSize = titleSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+            }
+
+            if (state.showOutOfHintsDialog) {
+                AdRefillDialog(
+                    title = "Out of Hints",
+                    body = "You've used all your hints. Watch a short video ad to unlock +2 more hints!",
+                    buttonText = if (hintAdState is RewardedAdState.Loading) "Loading Ad..." else "Watch Ad (+2 Hints)",
+                    accentBg = WhodunitColors.GoldHintSoft,
+                    accentColor = WhodunitColors.GoldHint,
+                    icon = Icons.Rounded.Lightbulb,
+                    onWatchAd = onWatchAdForHints,
+                    onDismiss = onDismissOutOfHints
                 )
             }
 
-            // Compact 1-line layout rule strip
+            if (state.showOutOfPlaceDialog) {
+                AdRefillDialog(
+                    title = "Out of \"Place a Person\"",
+                    body = "You've used all your Place a Person charges. Watch a longer video ad to earn +1 Place a Person!",
+                    buttonText = if (placeAdState is RewardedAdState.Loading) "Loading Ad..." else "Watch Longer Ad (+1 Place)",
+                    accentBg = WhodunitColors.PlaceBlueSoft,
+                    accentColor = WhodunitColors.PlaceBlue,
+                    icon = Icons.Rounded.PersonPinCircle,
+                    onWatchAd = onWatchAdForPlace,
+                    onDismiss = onDismissOutOfPlace
+                )
+            }
+
+            if (state.caseTransitionBanner != null) {
+                CaseTransitionOverlay(
+                    nextCase = state.caseTransitionBanner,
+                    onComplete = onCompleteTransition
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CaseTopHeader(
+    puzzle: PuzzleCase,
+    venueTheme: VenueTheme,
+    hintsRemaining: Int,
+    placeRemaining: Int,
+    placedCount: Int,
+    isFinished: Boolean,
+    onBack: () -> Unit,
+    onUseHint: () -> Unit,
+    onUsePlacePerson: () -> Unit,
+    onShowHowToPlay: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = WhodunitColors.Ink)
+            }
+
+            Text(
+                text = "Case #${puzzle.id}",
+                color = venueTheme.accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+            DifficultyBadge(puzzle.tier.label)
+
+            Spacer(Modifier.weight(1f))
+
+            Surface(
+                color = WhodunitColors.GoldHintSoft,
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.45f)),
+                modifier = Modifier.clickable(enabled = !isFinished) { onUseHint() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = "Hints", tint = WhodunitColors.GoldHint, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = "$hintsRemaining",
+                        color = WhodunitColors.GoldHint,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Surface(
+                color = WhodunitColors.PlaceBlueSoft,
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, WhodunitColors.PlaceBlue.copy(alpha = 0.45f)),
+                modifier = Modifier.clickable(enabled = !isFinished) { onUsePlacePerson() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Rounded.PersonPinCircle, contentDescription = "Place a person", tint = WhodunitColors.PlaceBlue, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = "$placeRemaining",
+                        color = WhodunitColors.PlaceBlue,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            IconButton(onClick = onShowHowToPlay, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Rules", tint = WhodunitColors.Muted)
+            }
+        }
+
+        val titleSize = when {
+            puzzle.venue.length > 34 -> 15.sp
+            puzzle.venue.length > 28 -> 16.sp
+            else -> 18.sp
+        }
+        Text(
+            text = puzzle.venue,
+            color = WhodunitColors.Ink,
+            fontSize = titleSize,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${puzzle.cols}×${puzzle.rows} · ${puzzle.layoutRuleLabel}",
+                color = WhodunitColors.Muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "${if (isFinished) puzzle.peopleCount else placedCount}/${puzzle.peopleCount}",
+                color = WhodunitColors.Ink,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun SuspectPickerCard(
+    puzzle: PuzzleCase,
+    state: GamePlayUiState,
+    onSelectPerson: (Int) -> Unit
+) {
+    Surface(
+        color = WhodunitColors.Surface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, WhodunitColors.Line),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = "${puzzle.cols}×${puzzle.rows} · ${puzzle.layoutRuleLabel}",
-                    color = WhodunitColors.Muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = "${if (isFinished) puzzle.peopleCount else placedCount}/${puzzle.peopleCount}",
-                    color = WhodunitColors.Ink,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                puzzle.people.forEachIndexed { idx, name ->
+                    val isPlaced = state.pos.getOrNull(idx) != null
+                    val isSel = idx == state.selectedPerson && !state.markMode
+                    val isVictim = idx == puzzle.victim
 
-            // Verdict Banner (when finished)
-            AnimatedVisibility(
-                visible = isFinished,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                if (solvedRecord != null) {
-                    VerdictCard(
-                        puzzle = puzzle,
-                        solved = solvedRecord,
-                        milestoneReward = state.lastMilestoneReward,
-                        onOpenExplanation = onOpenExplanation,
-                        onNextCase = onNextCase,
-                        onOpenCases = onOpenCases
-                    )
-                }
-            }
-
-            // Suspect Picker Chips (while playing)
-            if (!isFinished) {
-                Surface(
-                    color = WhodunitColors.Surface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, WhodunitColors.Line),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        color = if (isSel) WhodunitColors.SelSoft else WhodunitColors.BgDark,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(
+                            width = if (isSel) 1.6.dp else 1.dp,
+                            color = when {
+                                isSel -> WhodunitColors.PrimaryPurple
+                                isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.7f)
+                                else -> WhodunitColors.Line
+                            }
+                        ),
+                        modifier = Modifier.clickable { onSelectPerson(idx) }
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            puzzle.people.forEachIndexed { idx, name ->
-                                val isPlaced = state.pos.getOrNull(idx) != null
-                                val isSel = idx == state.selectedPerson && !state.markMode
-                                val isVictim = idx == puzzle.victim
-
-                                Surface(
-                                    color = if (isSel) WhodunitColors.SelSoft else WhodunitColors.BgDark,
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(
-                                        width = if (isSel) 1.6.dp else 1.dp,
-                                        color = when {
-                                            isSel -> WhodunitColors.PrimaryPurple
-                                            isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.7f)
-                                            else -> WhodunitColors.Line
-                                        }
-                                    ),
-                                    modifier = Modifier.clickable { onSelectPerson(idx) }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        if (idx < state.avatars.size) {
-                                            SuspectAvatar(
-                                                style = state.avatars[idx],
-                                                ringColor = if (isVictim) WhodunitColors.AccentCoral else if (isPlaced) WhodunitColors.OkGreen else WhodunitColors.Line,
-                                                ringWidthDp = 1.6f,
-                                                dimmed = !isPlaced,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = name,
-                                            color = if (isSel) WhodunitColors.PrimaryPurple else WhodunitColors.Ink,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                        )
-                                    }
-                                }
+                            if (idx < state.avatars.size) {
+                                SuspectAvatar(
+                                    style = state.avatars[idx],
+                                    ringColor = if (isVictim) WhodunitColors.AccentCoral else if (isPlaced) WhodunitColors.OkGreen else WhodunitColors.Line,
+                                    ringWidthDp = 1.6f,
+                                    dimmed = !isPlaced,
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
-                        }
-
-                        if (state.markMode) {
                             Text(
-                                text = "Cross mode: tap squares to cross them out.",
-                                color = WhodunitColors.SelPurple,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        } else {
-                            val p = state.selectedPerson.coerceIn(0, puzzle.people.lastIndex)
-                            val who = puzzle.people[p]
-                            val myClues = puzzle.clues.filter { it.person == p }
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = WhodunitColors.Ink, fontWeight = FontWeight.Bold)) {
-                                        append("$who${if (p == puzzle.victim) " (victim)" else ""}: ")
-                                    }
-                                    withStyle(SpanStyle(color = WhodunitColors.Muted)) {
-                                        append(myClues.joinToString(" ") { "$who ${WhodunitEngine.clueText(it, puzzle)}" })
-                                    }
-                                },
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp
+                                text = name,
+                                color = if (isSel) WhodunitColors.SelPurple else WhodunitColors.Ink,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                             )
                         }
                     }
                 }
             }
 
-            // Active Hint / Place Notice Banner
-            AnimatedVisibility(visible = state.activeNotice != null) {
-                state.activeNotice?.let { msg ->
-                    Surface(
-                        color = WhodunitColors.GoldHintSoft,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = WhodunitColors.GoldHint, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = msg,
-                                color = WhodunitColors.Ink,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = onDismissNotice, modifier = Modifier.size(22.dp)) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = WhodunitColors.GoldHint, modifier = Modifier.size(15.dp))
-                            }
+            if (state.markMode) {
+                Text(
+                    text = "Cross mode: tap squares to cross them out.",
+                    color = WhodunitColors.SelPurple,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                val p = state.selectedPerson.coerceIn(0, puzzle.people.lastIndex)
+                val who = puzzle.people[p]
+                val myClues = puzzle.clues.filter { it.person == p }
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = WhodunitColors.Ink, fontWeight = FontWeight.Bold)) {
+                            append("$who${if (p == puzzle.victim) " (victim)" else ""}: ")
                         }
-                    }
-                }
+                        withStyle(SpanStyle(color = WhodunitColors.Muted)) {
+                            append(myClues.joinToString(" ") { "$who ${WhodunitEngine.clueText(it, puzzle)}" })
+                        }
+                    },
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
             }
+        }
+    }
+}
 
-            // Crisp White Board Card
+@Composable
+private fun NoticeBanner(
+    activeNotice: String?,
+    onDismissNotice: () -> Unit
+) {
+    AnimatedVisibility(visible = activeNotice != null) {
+        activeNotice?.let { msg ->
             Surface(
-                color = WhodunitColors.Surface,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, WhodunitColors.Line),
+                color = WhodunitColors.GoldHintSoft,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, WhodunitColors.GoldHint.copy(alpha = 0.55f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FloorPlanBoard(
-                        puzzle = puzzle,
-                        avatars = state.avatars,
-                        pos = state.pos,
-                        marks = state.marks,
-                        selectedPerson = state.selectedPerson,
-                        markMode = state.markMode,
-                        clashes = clashes,
-                        isFinished = isFinished,
-                        guess = solvedRecord?.guess,
-                        hintedPeople = state.hintedPeople,
-                        highlightedCells = state.highlightedCells,
-                        roomPalette = venueTheme.roomPalette,
-                        hapticsEnabled = state.progress.hapticsEnabled,
-                        interactive = !isFinished,
-                        onCellTap = onTapCell
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = WhodunitColors.GoldHint, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = msg,
+                        color = WhodunitColors.Ink,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.weight(1f)
                     )
+                    IconButton(onClick = onDismissNotice, modifier = Modifier.size(22.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = WhodunitColors.GoldHint, modifier = Modifier.size(15.dp))
+                    }
+                }
+            }
+        }
+    }
+}
 
-                    // Compact Furniture Legend (room names now appear directly inside the grid)
-                    val presentTypes = remember(puzzle.id) { puzzle.obj.filterNotNull().distinct() }
-                    if (presentTypes.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BoardPanelCard(
+    puzzle: PuzzleCase,
+    state: GamePlayUiState,
+    venueTheme: VenueTheme,
+    clashes: Set<Int>,
+    isFinished: Boolean,
+    solvedRecord: SolvedRecord?,
+    placedCount: Int,
+    maxBoardWidthDp: Dp,
+    onTapCell: (Int) -> Unit,
+    onUndo: () -> Unit,
+    onToggleMarkMode: () -> Unit,
+    onClearBoard: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    Surface(
+        color = WhodunitColors.Surface,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, WhodunitColors.Line),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            FloorPlanBoard(
+                puzzle = puzzle,
+                avatars = state.avatars,
+                pos = state.pos,
+                marks = state.marks,
+                selectedPerson = state.selectedPerson,
+                markMode = state.markMode,
+                clashes = clashes,
+                isFinished = isFinished,
+                guess = solvedRecord?.guess,
+                hintedPeople = state.hintedPeople,
+                highlightedCells = state.highlightedCells,
+                roomPalette = venueTheme.roomPalette,
+                hapticsEnabled = state.progress.hapticsEnabled,
+                maxBoardWidthDp = maxBoardWidthDp,
+                interactive = !isFinished,
+                onCellTap = onTapCell
+            )
+
+            val presentTypes = remember(puzzle.id) { puzzle.obj.filterNotNull().distinct() }
+            if (presentTypes.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    presentTypes.forEach { fType ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            presentTypes.forEach { fType ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    if (fType == FurnitureType.BED) {
-                                        WideBedLegendArt(modifier = Modifier.size(width = 34.dp, height = 17.dp))
-                                    } else {
-                                        FurnitureArt(type = fType, modifier = Modifier.size(18.dp))
-                                    }
-                                    Text(
-                                        text = if (fType.blocks) "${fType.label.lowercase()} (blocks)" else fType.label.lowercase(),
-                                        color = WhodunitColors.Muted,
-                                        fontSize = 11.sp
-                                    )
-                                }
+                            if (fType == FurnitureType.BED) {
+                                WideBedLegendArt(modifier = Modifier.size(width = 34.dp, height = 17.dp))
+                            } else {
+                                FurnitureArt(type = fType, modifier = Modifier.size(18.dp))
                             }
+                            Text(
+                                text = if (fType.blocks) "${fType.label.lowercase()} (blocks)" else fType.label.lowercase(),
+                                color = WhodunitColors.Muted,
+                                fontSize = 11.sp
+                            )
                         }
                     }
+                }
+            }
 
-                    // Clean 3-Action Toolbar + Separate Full-Width Submit Line
-                    if (!isFinished) {
+            if (!isFinished) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ToolToggleButton(
+                        label = "Undo",
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        active = false,
+                        enabled = state.canUndo,
+                        onClick = onUndo,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ToolToggleButton(
+                        label = "Cross ×",
+                        icon = Icons.Rounded.Edit,
+                        active = state.markMode,
+                        enabled = true,
+                        onClick = onToggleMarkMode,
+                        modifier = Modifier.weight(1.1f)
+                    )
+                    ToolToggleButton(
+                        label = "Clear",
+                        icon = Icons.Rounded.DeleteSweep,
+                        active = false,
+                        enabled = true,
+                        onClick = onClearBoard,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Button(
+                    onClick = onSubmit,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (state.armedSubmit) WhodunitColors.AccentCoral else WhodunitColors.PrimaryPurple,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = if (state.armedSubmit) {
+                            "Tap again to lock in"
+                        } else {
+                            "Submit ($placedCount/${puzzle.peopleCount})"
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (state.statusMessage.isNotEmpty()) {
+                    Text(
+                        text = state.statusMessage,
+                        color = WhodunitColors.AccentCoral,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatementsSection(
+    puzzle: PuzzleCase,
+    state: GamePlayUiState,
+    isFinished: Boolean,
+    solvedRecord: SolvedRecord?,
+    onSelectPerson: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Statements",
+            color = WhodunitColors.Ink,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
+        puzzle.people.forEachIndexed { pIdx, name ->
+            val myClues = puzzle.clues.filter { it.person == pIdx }
+            val isVictim = pIdx == puzzle.victim
+            val isMurderer = isFinished && pIdx == puzzle.murderer
+            val isSel = !isFinished && pIdx == state.selectedPerson && !state.markMode
+            val placedCell = state.pos.getOrNull(pIdx)
+            val wrongGuess = solvedRecord != null && solvedRecord.guess.getOrNull(pIdx) != puzzle.solution[pIdx]
+
+            val whereLabel = when {
+                solvedRecord != null -> {
+                    val gCell = solvedRecord.guess.getOrNull(pIdx) ?: -1
+                    if (wrongGuess) {
+                        "said ${if (gCell >= 0) WhodunitEngine.squareLabel(gCell, puzzle.cols) else "?"}, was ${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)}"
+                    } else {
+                        "${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)} ✓"
+                    }
+                }
+                placedCell != null -> WhodunitEngine.squareLabel(placedCell, puzzle.cols)
+                else -> "—"
+            }
+
+            Surface(
+                color = WhodunitColors.Surface,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    width = if (isSel) 1.6.dp else 1.dp,
+                    color = when {
+                        isSel -> WhodunitColors.PrimaryPurple
+                        isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.7f)
+                        else -> WhodunitColors.Line
+                    }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !isFinished) { onSelectPerson(pIdx) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    if (pIdx < state.avatars.size) {
+                        SuspectAvatar(
+                            style = state.avatars[pIdx],
+                            ringColor = if (isVictim) WhodunitColors.AccentCoral else if (placedCell != null) WhodunitColors.OkGreen else WhodunitColors.Line,
+                            ringWidthDp = 1.8f,
+                            dimmed = placedCell == null && !isFinished,
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ToolToggleButton(
-                                label = "Undo",
-                                icon = Icons.AutoMirrored.Rounded.Undo,
-                                active = false,
-                                enabled = state.canUndo,
-                                onClick = onUndo,
-                                modifier = Modifier.weight(1f)
-                            )
-                            ToolToggleButton(
-                                label = "Cross ×",
-                                icon = Icons.Rounded.Edit,
-                                active = state.markMode,
-                                enabled = true,
-                                onClick = onToggleMarkMode,
-                                modifier = Modifier.weight(1.1f)
-                            )
-                            ToolToggleButton(
-                                label = "Clear",
-                                icon = Icons.Rounded.DeleteSweep,
-                                active = false,
-                                enabled = true,
-                                onClick = onClearBoard,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Button(
-                            onClick = onSubmit,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.armedSubmit) WhodunitColors.AccentCoral else WhodunitColors.PrimaryPurple,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (state.armedSubmit) {
-                                    "Tap again to lock in"
-                                } else {
-                                    "Submit ($placedCount/${puzzle.peopleCount})"
+                                text = buildString {
+                                    append(name)
+                                    if (isVictim) append(" · victim")
+                                    else if (isMurderer) append(" · murderer")
                                 },
+                                color = if (isVictim || isMurderer) WhodunitColors.AccentCoral else WhodunitColors.Ink,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                        }
-
-                        if (state.statusMessage.isNotEmpty()) {
                             Text(
-                                text = state.statusMessage,
-                                color = WhodunitColors.AccentCoral,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Statements List
-            Text(
-                text = "Statements",
-                color = WhodunitColors.Ink,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-
-            puzzle.people.forEachIndexed { pIdx, name ->
-                val myClues = puzzle.clues.filter { it.person == pIdx }
-                val isVictim = pIdx == puzzle.victim
-                val isMurderer = isFinished && pIdx == puzzle.murderer
-                val isSel = !isFinished && pIdx == state.selectedPerson && !state.markMode
-                val placedCell = state.pos.getOrNull(pIdx)
-                val wrongGuess = solvedRecord != null && solvedRecord.guess.getOrNull(pIdx) != puzzle.solution[pIdx]
-
-                val whereLabel = when {
-                    isFinished -> {
-                        val gCell = solvedRecord.guess.getOrNull(pIdx) ?: -1
-                        if (wrongGuess) {
-                            "said ${if (gCell >= 0) WhodunitEngine.squareLabel(gCell, puzzle.cols) else "?"}, was ${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)}"
-                        } else {
-                            "${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)} ✓"
-                        }
-                    }
-                    placedCell != null -> WhodunitEngine.squareLabel(placedCell, puzzle.cols)
-                    else -> "—"
-                }
-
-                Surface(
-                    color = WhodunitColors.Surface,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(
-                        width = if (isSel) 1.6.dp else 1.dp,
-                        color = when {
-                            isSel -> WhodunitColors.PrimaryPurple
-                            isVictim -> WhodunitColors.AccentCoral.copy(alpha = 0.7f)
-                            else -> WhodunitColors.Line
-                        }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !isFinished) { onSelectPerson(pIdx) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        if (pIdx < state.avatars.size) {
-                            SuspectAvatar(
-                                style = state.avatars[pIdx],
-                                ringColor = if (isVictim) WhodunitColors.AccentCoral else if (placedCell != null) WhodunitColors.OkGreen else WhodunitColors.Line,
-                                ringWidthDp = 1.8f,
-                                dimmed = placedCell == null && !isFinished,
-                                modifier = Modifier.size(38.dp)
+                                text = whereLabel,
+                                color = if (wrongGuess) WhodunitColors.AccentCoral else WhodunitColors.Muted,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
                             )
                         }
 
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        myClues.forEach { cl ->
+                            val eval = if (isFinished) ClueEval.TRUE else WhodunitEngine.clueState(cl, state.pos, puzzle)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.Top
                             ) {
                                 Text(
-                                    text = buildString {
-                                        append(name)
-                                        if (isVictim) append(" · victim")
-                                        else if (isMurderer) append(" · murderer")
+                                    text = when (eval) {
+                                        ClueEval.TRUE -> "✓"
+                                        ClueEval.FALSE -> "✕"
+                                        ClueEval.UNKNOWN -> "·"
                                     },
-                                    color = if (isVictim || isMurderer) WhodunitColors.AccentCoral else WhodunitColors.Ink,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    color = when (eval) {
+                                        ClueEval.TRUE -> WhodunitColors.OkGreen
+                                        ClueEval.FALSE -> WhodunitColors.AccentCoral
+                                        ClueEval.UNKNOWN -> WhodunitColors.Muted
+                                    },
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
                                 )
                                 Text(
-                                    text = whereLabel,
-                                    color = if (wrongGuess) WhodunitColors.AccentCoral else WhodunitColors.Muted,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace
+                                    text = "$name ${WhodunitEngine.clueText(cl, puzzle)}",
+                                    color = WhodunitColors.Ink,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
                                 )
-                            }
-
-                            myClues.forEach { cl ->
-                                val eval = if (isFinished) ClueEval.TRUE else WhodunitEngine.clueState(cl, state.pos, puzzle)
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Text(
-                                        text = when (eval) {
-                                            ClueEval.TRUE -> "✓"
-                                            ClueEval.FALSE -> "✕"
-                                            ClueEval.UNKNOWN -> "·"
-                                        },
-                                        color = when (eval) {
-                                            ClueEval.TRUE -> WhodunitColors.OkGreen
-                                            ClueEval.FALSE -> WhodunitColors.AccentCoral
-                                            ClueEval.UNKNOWN -> WhodunitColors.Muted
-                                        },
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    )
-                                    Text(
-                                        text = "$name ${WhodunitEngine.clueText(cl, puzzle)}",
-                                        color = WhodunitColors.Ink,
-                                        fontSize = 13.sp,
-                                        lineHeight = 18.sp
-                                    )
-                                }
                             }
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(20.dp))
-        }
-
-        // Dialog 1: Out of Hints -> Short Rewarded Ad (+2 Hints)
-        if (state.showOutOfHintsDialog) {
-            AdRefillDialog(
-                title = "Out of Hints",
-                body = "You've used all your hints. Watch a short video ad to unlock +2 more hints!",
-                buttonText = if (hintAdState is RewardedAdState.Loading) "Loading Ad..." else "Watch Ad (+2 Hints)",
-                accentBg = WhodunitColors.GoldHintSoft,
-                accentColor = WhodunitColors.GoldHint,
-                icon = Icons.Rounded.Lightbulb,
-                onWatchAd = onWatchAdForHints,
-                onDismiss = onDismissOutOfHints
-            )
-        }
-
-        // Dialog 2: Out of Place a Person -> Longer Rewarded Ad (+1 Place a Person)
-        if (state.showOutOfPlaceDialog) {
-            AdRefillDialog(
-                title = "Out of \"Place a Person\"",
-                body = "You've used all your Place a Person charges. Watch a longer video ad to earn +1 Place a Person!",
-                buttonText = if (placeAdState is RewardedAdState.Loading) "Loading Ad..." else "Watch Longer Ad (+1 Place)",
-                accentBg = WhodunitColors.PlaceBlueSoft,
-                accentColor = WhodunitColors.PlaceBlue,
-                icon = Icons.Rounded.PersonPinCircle,
-                onWatchAd = onWatchAdForPlace,
-                onDismiss = onDismissOutOfPlace
-            )
-        }
-
-        // Smooth Case-to-Case Transition Overlay
-        if (state.caseTransitionBanner != null) {
-            CaseTransitionOverlay(
-                nextCase = state.caseTransitionBanner,
-                onComplete = onCompleteTransition
-            )
         }
     }
 }
@@ -671,7 +879,7 @@ private fun AdRefillDialog(
             color = WhodunitColors.Surface,
             shape = RoundedCornerShape(22.dp),
             border = BorderStroke(1.5.dp, WhodunitColors.Line),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -846,7 +1054,6 @@ private fun ToolToggleButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     active: Boolean,
     enabled: Boolean,
-    tintOverride: Color? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -854,7 +1061,6 @@ private fun ToolToggleButton(
     val border = if (active) WhodunitColors.PrimaryPurple else WhodunitColors.Line
     val fg = when {
         active -> Color.White
-        tintOverride != null -> tintOverride
         enabled -> WhodunitColors.Ink
         else -> WhodunitColors.Muted.copy(alpha = 0.45f)
     }
@@ -915,6 +1121,7 @@ private fun CaseTransitionOverlay(
             shadowElevation = 6.dp,
             modifier = Modifier
                 .fillMaxWidth(0.84f)
+                .widthIn(max = 440.dp)
                 .graphicsLayer {
                     scaleX = scaleAnim.value
                     scaleY = scaleAnim.value

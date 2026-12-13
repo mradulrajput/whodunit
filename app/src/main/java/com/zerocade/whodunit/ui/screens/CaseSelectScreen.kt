@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -99,11 +101,23 @@ fun CaseSelectScreen(
         list
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(WhodunitColors.BgDark)
+            .background(WhodunitColors.BgDark),
+        contentAlignment = Alignment.TopCenter
     ) {
+        val columnCount = when {
+            maxWidth >= 840.dp -> 10
+            maxWidth >= 600.dp -> 8
+            else -> 5
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 980.dp)
+        ) {
         // Clean Top Bar
         Row(
             modifier = Modifier
@@ -167,9 +181,9 @@ fun CaseSelectScreen(
             }
         }
 
-        // High-FPS 5-per-row Case Grid (zero heavy Surface/Icon wrappers per cell)
+        // High-FPS adaptive Case Grid (5 per row on phone, 8–10 per row on tablets)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(5),
+            columns = GridCells.Fixed(columnCount),
             state = gridState,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -186,6 +200,7 @@ fun CaseSelectScreen(
                     onClick = { onSelectCase(tile.id) }
                 )
             }
+        }
         }
     }
 }
