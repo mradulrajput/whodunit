@@ -79,7 +79,6 @@ import com.zerocade.whodunit.services.RewardedAdState
 import com.zerocade.whodunit.ui.GamePlayUiState
 import com.zerocade.whodunit.ui.components.FloorPlanBoard
 import com.zerocade.whodunit.ui.components.FurnitureArt
-import com.zerocade.whodunit.ui.components.RoomFloorCanvas
 import com.zerocade.whodunit.ui.components.SuspectAvatar
 import com.zerocade.whodunit.ui.components.WideBedLegendArt
 import com.zerocade.whodunit.ui.theme.VenueBackdrop
@@ -404,30 +403,7 @@ fun GameScreen(
                         onCellTap = onTapCell
                     )
 
-                    // Compact Room Swatches
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        puzzle.roomNames.forEachIndexed { idx, roomName ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                RoomFloorCanvas(
-                                    roomIndex = idx,
-                                    palette = venueTheme.roomPalette,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .border(1.dp, WhodunitColors.Wall.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-                                )
-                                Text(text = roomName, color = WhodunitColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-
-                    // Compact Furniture Legend
+                    // Compact Furniture Legend (room names now appear directly inside the grid)
                     val presentTypes = remember(puzzle.id) { puzzle.obj.filterNotNull().distinct() }
                     if (presentTypes.isNotEmpty()) {
                         FlowRow(

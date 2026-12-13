@@ -3,6 +3,7 @@ package com.zerocade.whodunit.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,16 +33,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zerocade.whodunit.engine.AvatarStyle
 import com.zerocade.whodunit.engine.PuzzleCase
 import com.zerocade.whodunit.ui.theme.WhodunitColors
+import kotlin.math.roundToInt
 
 private const val COL_LETTERS = "ABCDEFGH"
 
@@ -119,155 +126,163 @@ fun FloorPlanBoard(
 
                 Box(modifier = Modifier.width(6.dp))
 
-                Column {
-                    for (r in 0 until puzzle.rows) {
-                        Row {
-                            for (c in 0 until puzzle.cols) {
-                                val cell = r * puzzle.cols + c
-                                val rm = puzzle.room[cell]
-                                if (rm < 0) {
-                                    Box(modifier = Modifier.size(cellSize))
-                                } else {
-                                    val wallTop = r == 0 || puzzle.room[cell - puzzle.cols] != rm
-                                    val wallLeft = c == 0 || puzzle.room[cell - 1] != rm
-                                    val wallBottom = r == puzzle.rows - 1 || puzzle.room[cell + puzzle.cols] != rm
-                                    val wallRight = c == puzzle.cols - 1 || puzzle.room[cell + 1] != rm
+                val roomAnchors = remember(puzzle.id) { computeRoomLabelAnchors(puzzle) }
+                val cellPx = with(LocalDensity.current) { cellSize.toPx() }
+                val gridWidthPx = (cellPx * puzzle.cols).roundToInt()
+                val gridHeightPx = (cellPx * puzzle.rows).roundToInt()
+                val labelFontSize = if (maxBoardWidthDp < 320.dp) 8.5.sp else 10.sp
 
-                                    val occupant = pos.indexOf(cell).let { if (it >= 0) it else null }
-                                    val furniture = puzzle.obj[cell]
-                                    val isMarked = !isFinished && occupant == null && furniture?.blocks != true && (cell in marks)
-                                    val isHighlighted = cell in highlightedCells
+                Box {
+                    Column {
+                        for (r in 0 until puzzle.rows) {
+                            Row {
+                                for (c in 0 until puzzle.cols) {
+                                    val cell = r * puzzle.cols + c
+                                    val rm = puzzle.room[cell]
+                                    if (rm < 0) {
+                                        Box(modifier = Modifier.size(cellSize))
+                                    } else {
+                                        val wallTop = r == 0 || puzzle.room[cell - puzzle.cols] != rm
+                                        val wallLeft = c == 0 || puzzle.room[cell - 1] != rm
+                                        val wallBottom = r == puzzle.rows - 1 || puzzle.room[cell + puzzle.cols] != rm
+                                        val wallRight = c == puzzle.cols - 1 || puzzle.room[cell + 1] != rm
 
-                                    Box(
-                                        modifier = Modifier
-                                            .size(cellSize)
-                                            .drawWithContent {
-                                                drawContent()
-                                                drawRect(
-                                                    color = Color.Black.copy(alpha = 0.25f),
-                                                    style = Stroke(width = 1.dp.toPx())
-                                                )
-                                                val wallW = 3.2.dp.toPx()
-                                                val wColor = WhodunitColors.Wall
-                                                if (wallTop) drawLine(wColor, Offset(0f, 0f), Offset(size.width, 0f), wallW)
-                                                if (wallLeft) drawLine(wColor, Offset(0f, 0f), Offset(0f, size.height), wallW)
-                                                if (wallBottom) drawLine(wColor, Offset(0f, size.height), Offset(size.width, size.height), wallW)
-                                                if (wallRight) drawLine(wColor, Offset(size.width, 0f), Offset(size.width, size.height), wallW)
-                                                if (isHighlighted) {
+                                        val occupant = pos.indexOf(cell).let { if (it >= 0) it else null }
+                                        val furniture = puzzle.obj[cell]
+                                        val isMarked = !isFinished && occupant == null && furniture?.blocks != true && (cell in marks)
+                                        val isHighlighted = cell in highlightedCells
+
+                                        Box(
+                                            modifier = Modifier
+                                                .size(cellSize)
+                                                .drawWithContent {
+                                                    drawContent()
                                                     drawRect(
-                                                        color = WhodunitColors.GoldHint,
-                                                        style = Stroke(width = 3.dp.toPx())
+                                                        color = Color.Black.copy(alpha = 0.25f),
+                                                        style = Stroke(width = 1.dp.toPx())
+                                                    )
+                                                    val wallW = 3.2.dp.toPx()
+                                                    val wColor = WhodunitColors.Wall
+                                                    if (wallTop) drawLine(wColor, Offset(0f, 0f), Offset(size.width, 0f), wallW)
+                                                    if (wallLeft) drawLine(wColor, Offset(0f, 0f), Offset(0f, size.height), wallW)
+                                                    if (wallBottom) drawLine(wColor, Offset(0f, size.height), Offset(size.width, size.height), wallW)
+                                                    if (wallRight) drawLine(wColor, Offset(size.width, 0f), Offset(size.width, size.height), wallW)
+                                                    if (isHighlighted) {
+                                                        drawRect(
+                                                            color = WhodunitColors.GoldHint,
+                                                            style = Stroke(width = 3.dp.toPx())
+                                                        )
+                                                    }
+                                                }
+                                                .let { mod ->
+                                                    if (interactive) {
+                                                        mod.clickable(
+                                                            interactionSource = remember { MutableInteractionSource() },
+                                                            indication = null
+                                                        ) {
+                                                            if (hapticsEnabled) {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
+                                                            onCellTap(cell)
+                                                        }
+                                                    } else mod
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            RoomFloorCanvas(
+                                                roomIndex = rm,
+                                                palette = roomPalette,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+
+                                            if (furniture != null) {
+                                                val isBed = furniture.key == "bed"
+                                                FurnitureArt(
+                                                    type = furniture,
+                                                    bedCell = if (isBed) puzzle.bed[cell] else null,
+                                                    alpha = if (occupant != null) 0.35f else 1f,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(if (isBed) 0.dp else 3.dp)
+                                                )
+                                            }
+
+                                            if (!isFinished && occupant == null && furniture?.blocks != true) {
+                                                AnimatedPencilCross(
+                                                    marked = isMarked,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+
+                                            if (isFinished && guess != null) {
+                                                val ghosts = guess.mapIndexedNotNull { pIdx, gCell ->
+                                                    if (gCell == cell && gCell != puzzle.solution[pIdx]) {
+                                                        puzzle.people[pIdx].first().toString()
+                                                    } else null
+                                                }
+                                                if (ghosts.isNotEmpty()) {
+                                                    Text(
+                                                        text = ghosts.joinToString(""),
+                                                        color = WhodunitColors.AccentCoral,
+                                                        fontSize = 11.sp,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        fontWeight = FontWeight.Bold,
+                                                        textDecoration = TextDecoration.LineThrough,
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .padding(2.dp)
                                                     )
                                                 }
                                             }
-                                            .let { mod ->
-                                                if (interactive) {
-                                                    mod.clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = null
-                                                    ) {
-                                                        if (hapticsEnabled) {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        }
-                                                        onCellTap(cell)
-                                                    }
-                                                } else mod
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        RoomFloorCanvas(
-                                            roomIndex = rm,
-                                            palette = roomPalette,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
 
-                                        if (furniture != null) {
-                                            val isBed = furniture.key == "bed"
-                                            FurnitureArt(
-                                                type = furniture,
-                                                bedCell = if (isBed) puzzle.bed[cell] else null,
-                                                alpha = if (occupant != null) 0.35f else 1f,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(if (isBed) 0.dp else 3.dp)
-                                            )
-                                        }
+                                            if (occupant != null && occupant < avatars.size) {
+                                                val isVictim = occupant == puzzle.victim
+                                                val isMurderer = isFinished && occupant == puzzle.murderer
+                                                val isClash = !isFinished && (occupant in clashes)
+                                                val isSel = !isFinished && occupant == selectedPerson && !markMode
+                                                val isWrongGuess = isFinished && guess != null && guess[occupant] != puzzle.solution[occupant]
+                                                val isPlacedPowerup = occupant in hintedPeople
 
-                                        if (!isFinished && occupant == null && furniture?.blocks != true) {
-                                            AnimatedPencilCross(
-                                                marked = isMarked,
-                                                tint = Color.White,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        }
+                                                val popScale by animateFloatAsState(
+                                                    targetValue = 1f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                        stiffness = Spring.StiffnessMedium
+                                                    ),
+                                                    label = "piecePop"
+                                                )
 
-                                        if (isFinished && guess != null) {
-                                            val ghosts = guess.mapIndexedNotNull { pIdx, gCell ->
-                                                if (gCell == cell && gCell != puzzle.solution[pIdx]) {
-                                                    puzzle.people[pIdx].first().toString()
-                                                } else null
-                                            }
-                                            if (ghosts.isNotEmpty()) {
-                                                Text(
-                                                    text = ghosts.joinToString(""),
-                                                    color = WhodunitColors.AccentCoral,
-                                                    fontSize = 11.sp,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontWeight = FontWeight.Bold,
-                                                    textDecoration = TextDecoration.LineThrough,
+                                                val ringColor = when {
+                                                    isClash -> WhodunitColors.AccentCoral
+                                                    isWrongGuess -> WhodunitColors.AccentCoral
+                                                    isSel -> WhodunitColors.PrimaryPurple
+                                                    isPlacedPowerup -> WhodunitColors.PlaceBlue
+                                                    isVictim -> WhodunitColors.AccentCoral
+                                                    else -> Color.White
+                                                }
+
+                                                Box(
                                                     modifier = Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .padding(2.dp)
-                                                )
-                                            }
-                                        }
-
-                                        if (occupant != null && occupant < avatars.size) {
-                                            val isVictim = occupant == puzzle.victim
-                                            val isMurderer = isFinished && occupant == puzzle.murderer
-                                            val isClash = !isFinished && (occupant in clashes)
-                                            val isSel = !isFinished && occupant == selectedPerson && !markMode
-                                            val isWrongGuess = isFinished && guess != null && guess[occupant] != puzzle.solution[occupant]
-                                            val isPlacedPowerup = occupant in hintedPeople
-
-                                            val popScale by animateFloatAsState(
-                                                targetValue = 1f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                    stiffness = Spring.StiffnessMedium
-                                                ),
-                                                label = "piecePop"
-                                            )
-
-                                            val ringColor = when {
-                                                isClash -> WhodunitColors.AccentCoral
-                                                isWrongGuess -> WhodunitColors.AccentCoral
-                                                isSel -> WhodunitColors.PrimaryPurple
-                                                isPlacedPowerup -> WhodunitColors.PlaceBlue
-                                                isVictim -> WhodunitColors.AccentCoral
-                                                else -> Color.White
-                                            }
-
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize(0.78f)
-                                                    .graphicsLayer {
-                                                        scaleX = popScale
-                                                        scaleY = popScale
-                                                    }
-                                                    .let { m ->
-                                                        if (isMurderer) {
-                                                            m.border(2.2.dp, WhodunitColors.AccentCoral, CircleShape).padding(2.dp)
-                                                        } else m
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                SuspectAvatar(
-                                                    style = avatars[occupant],
-                                                    ringColor = ringColor,
-                                                    ringWidthDp = if (isSel || isClash || isPlacedPowerup) 2.8f else 2f,
-                                                    modifier = Modifier.fillMaxSize()
-                                                )
+                                                        .fillMaxSize(0.78f)
+                                                        .graphicsLayer {
+                                                            scaleX = popScale
+                                                            scaleY = popScale
+                                                        }
+                                                        .let { m ->
+                                                            if (isMurderer) {
+                                                                m.border(2.2.dp, WhodunitColors.AccentCoral, CircleShape).padding(2.dp)
+                                                            } else m
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    SuspectAvatar(
+                                                        style = avatars[occupant],
+                                                        ringColor = ringColor,
+                                                        ringWidthDp = if (isSel || isClash || isPlacedPowerup) 2.8f else 2f,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -275,8 +290,102 @@ fun FloorPlanBoard(
                             }
                         }
                     }
+
+                    // In-grid room name pills placed along each room's bottom wall edge
+                    Layout(
+                        content = {
+                            roomAnchors.forEach { anchor ->
+                                Surface(
+                                    color = Color(0xFFF4F5FA),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(1.dp, WhodunitColors.Wall),
+                                    shadowElevation = 2.dp
+                                ) {
+                                    Text(
+                                        text = anchor.name,
+                                        color = WhodunitColors.Wall,
+                                        fontSize = labelFontSize,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    ) { measurables, _ ->
+                        val looseConstraints = Constraints(maxWidth = gridWidthPx, maxHeight = gridHeightPx)
+                        val placeables = measurables.map { it.measure(looseConstraints) }
+                        layout(gridWidthPx, gridHeightPx) {
+                            placeables.forEachIndexed { idx, placeable ->
+                                val anchor = roomAnchors[idx]
+                                val rawX = (anchor.centerXCells * cellPx - placeable.width / 2f).roundToInt()
+                                val rawY = (anchor.bottomYCells * cellPx - placeable.height / 2f).roundToInt()
+                                val maxX = (gridWidthPx - placeable.width - 3).coerceAtLeast(2)
+                                val maxY = (gridHeightPx - placeable.height - 2).coerceAtLeast(2)
+                                placeable.placeRelative(
+                                    x = rawX.coerceIn(3, maxX),
+                                    y = rawY.coerceIn(2, maxY)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+private data class RoomLabelAnchor(
+    val name: String,
+    val centerXCells: Float,
+    val bottomYCells: Float
+)
+
+private fun computeRoomLabelAnchors(puzzle: PuzzleCase): List<RoomLabelAnchor> {
+    val rows = puzzle.rows
+    val cols = puzzle.cols
+    val result = ArrayList<RoomLabelAnchor>(puzzle.roomNames.size)
+
+    for (rm in puzzle.roomNames.indices) {
+        data class Segment(val r: Int, val cStart: Int, val cEnd: Int) {
+            val length: Int get() = cEnd - cStart + 1
+        }
+        val segments = ArrayList<Segment>()
+        for (r in 0 until rows) {
+            var c = 0
+            while (c < cols) {
+                val cell = r * cols + c
+                val hasBottomWall = puzzle.room[cell] == rm && (r == rows - 1 || puzzle.room[(r + 1) * cols + c] != rm)
+                if (hasBottomWall) {
+                    val start = c
+                    while (c + 1 < cols) {
+                        val nextCell = r * cols + (c + 1)
+                        val nextHasWall = puzzle.room[nextCell] == rm && (r == rows - 1 || puzzle.room[(r + 1) * cols + (c + 1)] != rm)
+                        if (nextHasWall) c++ else break
+                    }
+                    segments.add(Segment(r, start, c))
+                }
+                c++
+            }
+        }
+
+        val best = segments
+            .sortedWith(
+                compareByDescending<Segment> { it.length >= 2 }
+                    .thenByDescending { it.r }
+                    .thenByDescending { it.length }
+            )
+            .firstOrNull()
+
+        if (best != null) {
+            result.add(
+                RoomLabelAnchor(
+                    name = puzzle.roomNames[rm],
+                    centerXCells = (best.cStart + best.cEnd + 1) / 2f,
+                    bottomYCells = (best.r + 1).toFloat()
+                )
+            )
+        }
+    }
+    return result
 }
