@@ -3,7 +3,6 @@ package com.zerocade.whodunit.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,15 +27,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -127,10 +127,13 @@ fun FloorPlanBoard(
                 Box(modifier = Modifier.width(6.dp))
 
                 val roomAnchors = remember(puzzle.id) { computeRoomLabelAnchors(puzzle) }
-                val cellPx = with(LocalDensity.current) { cellSize.toPx() }
+                val density = LocalDensity.current
+                val cellPx = with(density) { cellSize.toPx() }
+                val padXPx = with(density) { 4.dp.toPx() }.roundToInt()
+                val padYPx = with(density) { 2.dp.toPx() }.roundToInt()
                 val gridWidthPx = (cellPx * puzzle.cols).roundToInt()
                 val gridHeightPx = (cellPx * puzzle.rows).roundToInt()
-                val labelFontSize = if (maxBoardWidthDp < 320.dp) 8.5.sp else 10.sp
+                val labelFontSize = if (maxBoardWidthDp < 320.dp) 7.5.sp else 9.sp
 
                 Box {
                     Column {
@@ -291,41 +294,41 @@ fun FloorPlanBoard(
                         }
                     }
 
-                    // In-grid room name pills placed along each room's bottom wall edge
+                    // Subtle architectural micro-labels tucked cleanly inside each room's top edge
                     Layout(
                         content = {
                             roomAnchors.forEach { anchor ->
-                                Surface(
-                                    color = Color(0xFFF4F5FA),
-                                    shape = RoundedCornerShape(6.dp),
-                                    border = BorderStroke(1.dp, WhodunitColors.Wall),
-                                    shadowElevation = 2.dp
-                                ) {
-                                    Text(
-                                        text = anchor.name,
-                                        color = WhodunitColors.Wall,
+                                Text(
+                                    text = anchor.name.uppercase(),
+                                    style = TextStyle(
+                                        color = Color.White.copy(alpha = 0.78f),
                                         fontSize = labelFontSize,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
+                                        lineHeight = labelFontSize * 1.1f,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.35.sp,
+                                        shadow = Shadow(
+                                            color = Color.Black.copy(alpha = 0.45f),
+                                            offset = Offset(0f, 1f),
+                                            blurRadius = 2.5f
+                                        )
+                                    ),
+                                    maxLines = if (anchor.spanCols == 1) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     ) { measurables, _ ->
-                        val looseConstraints = Constraints(maxWidth = gridWidthPx, maxHeight = gridHeightPx)
-                        val placeables = measurables.map { it.measure(looseConstraints) }
+                        val placeables = measurables.mapIndexed { idx, measurable ->
+                            val anchor = roomAnchors[idx]
+                            val maxSpanPx = ((anchor.spanCols * cellPx) - padXPx * 2).roundToInt().coerceAtLeast(16)
+                            measurable.measure(Constraints(maxWidth = maxSpanPx, maxHeight = cellPx.roundToInt()))
+                        }
                         layout(gridWidthPx, gridHeightPx) {
                             placeables.forEachIndexed { idx, placeable ->
                                 val anchor = roomAnchors[idx]
-                                val rawX = (anchor.centerXCells * cellPx - placeable.width / 2f).roundToInt()
-                                val rawY = (anchor.bottomYCells * cellPx - placeable.height / 2f).roundToInt()
-                                val maxX = (gridWidthPx - placeable.width - 3).coerceAtLeast(2)
-                                val maxY = (gridHeightPx - placeable.height - 2).coerceAtLeast(2)
-                                placeable.placeRelative(
-                                    x = rawX.coerceIn(3, maxX),
-                                    y = rawY.coerceIn(2, maxY)
-                                )
+                                val x = (anchor.startCol * cellPx).roundToInt() + padXPx
+                                val y = (anchor.row * cellPx).roundToInt() + padYPx
+                                placeable.placeRelative(x = x, y = y)
                             }
                         }
                     }
@@ -337,8 +340,9 @@ fun FloorPlanBoard(
 
 private data class RoomLabelAnchor(
     val name: String,
-    val centerXCells: Float,
-    val bottomYCells: Float
+    val row: Int,
+    val startCol: Int,
+    val spanCols: Int
 )
 
 private fun computeRoomLabelAnchors(puzzle: PuzzleCase): List<RoomLabelAnchor> {
@@ -347,33 +351,54 @@ private fun computeRoomLabelAnchors(puzzle: PuzzleCase): List<RoomLabelAnchor> {
     val result = ArrayList<RoomLabelAnchor>(puzzle.roomNames.size)
 
     for (rm in puzzle.roomNames.indices) {
-        data class Segment(val r: Int, val cStart: Int, val cEnd: Int) {
+        data class Segment(
+            val r: Int,
+            val cStart: Int,
+            val cEnd: Int,
+            val hasTopWall: Boolean,
+            val emptyCount: Int
+        ) {
             val length: Int get() = cEnd - cStart + 1
         }
+
         val segments = ArrayList<Segment>()
         for (r in 0 until rows) {
             var c = 0
             while (c < cols) {
                 val cell = r * cols + c
-                val hasBottomWall = puzzle.room[cell] == rm && (r == rows - 1 || puzzle.room[(r + 1) * cols + c] != rm)
-                if (hasBottomWall) {
+                if (puzzle.room[cell] == rm) {
                     val start = c
-                    while (c + 1 < cols) {
-                        val nextCell = r * cols + (c + 1)
-                        val nextHasWall = puzzle.room[nextCell] == rm && (r == rows - 1 || puzzle.room[(r + 1) * cols + (c + 1)] != rm)
-                        if (nextHasWall) c++ else break
+                    var empty = 0
+                    var topWallAll = true
+                    while (c < cols && puzzle.room[r * cols + c] == rm) {
+                        val cur = r * cols + c
+                        if (puzzle.obj[cur] == null) empty++
+                        if (r > 0 && puzzle.room[(r - 1) * cols + c] == rm) topWallAll = false
+                        c++
                     }
-                    segments.add(Segment(r, start, c))
+                    segments.add(
+                        Segment(
+                            r = r,
+                            cStart = start,
+                            cEnd = c - 1,
+                            hasTopWall = topWallAll,
+                            emptyCount = empty
+                        )
+                    )
+                } else {
+                    c++
                 }
-                c++
             }
         }
 
+        // Prefer wide top-edge segments with empty floor so text sits subtly without colliding with furniture/pieces
         val best = segments
             .sortedWith(
                 compareByDescending<Segment> { it.length >= 2 }
-                    .thenByDescending { it.r }
+                    .thenByDescending { it.hasTopWall }
+                    .thenByDescending { it.emptyCount > 0 }
                     .thenByDescending { it.length }
+                    .thenBy { it.r }
             )
             .firstOrNull()
 
@@ -381,8 +406,9 @@ private fun computeRoomLabelAnchors(puzzle: PuzzleCase): List<RoomLabelAnchor> {
             result.add(
                 RoomLabelAnchor(
                     name = puzzle.roomNames[rm],
-                    centerXCells = (best.cStart + best.cEnd + 1) / 2f,
-                    bottomYCells = (best.r + 1).toFloat()
+                    row = best.r,
+                    startCol = best.cStart,
+                    spanCols = best.length
                 )
             )
         }
