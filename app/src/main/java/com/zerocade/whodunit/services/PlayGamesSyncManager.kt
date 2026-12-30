@@ -72,8 +72,8 @@ class PlayGamesSyncManager(context: Context) {
             PlayGames.getGamesSignInClient(activity).signIn().addOnCompleteListener { task ->
                 val ok = task.isSuccessful && task.result?.isAuthenticated == true
                 if (ok) {
-                    fetchPlayerInfo(activity)
-                    onAuthenticated()
+                    // Sync only after isSignedIn is set, otherwise syncWithCloud() starts sign-in again.
+                    fetchPlayerInfo(activity, onAuthenticated)
                 } else {
                     _state.value = _state.value.copy(
                         isSyncing = false,
@@ -90,7 +90,7 @@ class PlayGamesSyncManager(context: Context) {
         }
     }
 
-    private fun fetchPlayerInfo(activity: Activity) {
+    private fun fetchPlayerInfo(activity: Activity, onReady: () -> Unit = {}) {
         runCatching {
             PlayGames.getPlayersClient(activity).currentPlayer.addOnCompleteListener { task ->
                 val name = if (task.isSuccessful) task.result?.displayName else null
@@ -100,7 +100,13 @@ class PlayGamesSyncManager(context: Context) {
                     playerName = name ?: "Detective",
                     statusMessage = "Connected to Google Play Games as ${name ?: "Detective"}."
                 )
+                onReady()
             }
+        }.onFailure { err ->
+            _state.value = _state.value.copy(
+                isSyncing = false,
+                statusMessage = "Could not load your Play Games profile: ${err.localizedMessage ?: "unknown error"}"
+            )
         }
     }
 
