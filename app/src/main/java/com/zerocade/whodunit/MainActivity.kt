@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
                                             onUsePlacePerson = { viewModel.requestPlacePerson() },
                                             onDismissNotice = { viewModel.dismissNotice() },
                                             onOpenExplanation = { viewModel.setExplanationSheetVisible(true) },
+                                            onRetryCase = { viewModel.retryCase() },
                                             onNextCase = { viewModel.goToNextCaseWithTransition() },
                                             onCompleteTransition = { viewModel.completeCaseTransition() },
                                             onDismissOutOfHints = { viewModel.dismissOutOfHintsDialog() },
@@ -188,7 +189,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            if (state.showExplanationSheet && state.activeCase != null) {
+                            val activeSolved = state.activeCase?.id?.let { state.progress.solvedCases[it] }
+                            if (state.showExplanationSheet && state.activeCase != null && activeSolved?.won == true) {
                                 ExplanationWalkthroughDialog(
                                     puzzle = state.activeCase!!,
                                     avatars = state.avatars,

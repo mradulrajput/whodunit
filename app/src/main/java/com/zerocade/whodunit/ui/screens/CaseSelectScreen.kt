@@ -83,8 +83,8 @@ fun CaseSelectScreen(
             val solved = progress.solvedCases[puzzle.id]
             val include = when (activeFilter) {
                 CaseFilter.ALL -> true
-                CaseFilter.OPEN_NOW -> unlocked && solved == null
-                CaseFilter.SOLVED -> solved != null
+                CaseFilter.OPEN_NOW -> unlocked && solved?.won != true
+                CaseFilter.SOLVED -> solved?.won == true
             }
             if (include) {
                 list.add(
@@ -143,7 +143,7 @@ fun CaseSelectScreen(
                 border = BorderStroke(1.dp, WhodunitColors.Line)
             ) {
                 Text(
-                    text = "${progress.totalSolvedCount}/500",
+                    text = "${progress.totalWonCount}/500",
                     color = WhodunitColors.PrimaryPurple,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

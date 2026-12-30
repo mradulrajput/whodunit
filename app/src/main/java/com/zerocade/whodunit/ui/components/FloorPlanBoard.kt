@@ -60,6 +60,7 @@ fun FloorPlanBoard(
     markMode: Boolean,
     clashes: Set<Int>,
     isFinished: Boolean,
+    revealSolution: Boolean = isFinished,
     guess: List<Int>?,
     hintedPeople: Set<Int> = emptySet(),
     highlightedCells: Set<Int> = emptySet(),
@@ -218,7 +219,7 @@ fun FloorPlanBoard(
                                                 )
                                             }
 
-                                            if (isFinished && guess != null) {
+                                            if (revealSolution && guess != null) {
                                                 val ghosts = guess.mapIndexedNotNull { pIdx, gCell ->
                                                     if (gCell == cell && gCell != puzzle.solution[pIdx]) {
                                                         puzzle.people[pIdx].first().toString()
@@ -241,10 +242,10 @@ fun FloorPlanBoard(
 
                                             if (occupant != null && occupant < avatars.size) {
                                                 val isVictim = occupant == puzzle.victim
-                                                val isMurderer = isFinished && occupant == puzzle.murderer
+                                                val isMurderer = revealSolution && occupant == puzzle.murderer
                                                 val isClash = !isFinished && (occupant in clashes)
                                                 val isSel = !isFinished && occupant == selectedPerson && !markMode
-                                                val isWrongGuess = isFinished && guess != null && guess[occupant] != puzzle.solution[occupant]
+                                                val isWrongGuess = revealSolution && guess != null && guess[occupant] != puzzle.solution[occupant]
                                                 val isPlacedPowerup = occupant in hintedPeople
 
                                                 val popScale by animateFloatAsState(

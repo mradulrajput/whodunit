@@ -122,7 +122,8 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         val savedProg = current.progress.inProgress[caseId]
 
         val initialPos: List<Int?> = when {
-            solved != null -> puzzle.solution.map { it }
+            solved != null && solved.won -> puzzle.solution.map { it }
+            solved != null -> solved.guess.map { if (it >= 0) it else null }
             savedProg != null && savedProg.pos.size == puzzle.peopleCount -> savedProg.pos
             else -> List(puzzle.peopleCount) { null }
         }
@@ -370,7 +371,7 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
 
         _uiState.value = state.copy(
             progress = nextProgress,
-            pos = puzzle.solution.map { it },
+            pos = if (won) puzzle.solution.map { it } else state.pos,
             armedSubmit = false,
             markMode = false,
             activeNotice = null,
@@ -382,6 +383,42 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
         if (activity != null && playGamesState.value.isSignedIn) {
             syncPlayGames(activity)
         }
+    }
+
+    /**
+     * Clears a failed submission on the active case so the player can retry from a fresh board.
+     */
+    fun retryCase() {
+        val state = _uiState.value
+        val puzzle = state.activeCase ?: return
+        val newSolved = state.progress.solvedCases.toMutableMap()
+        newSolved.remove(puzzle.id)
+        val newInProg = state.progress.inProgress.toMutableMap()
+        newInProg.remove(puzzle.id)
+
+        val nextProgress = state.progress.copy(
+            solvedCases = newSolved,
+            inProgress = newInProg,
+            lastCaseId = puzzle.id
+        )
+        store.save(nextProgress)
+        history.clear()
+
+        _uiState.value = state.copy(
+            progress = nextProgress,
+            pos = List(puzzle.peopleCount) { null },
+            marks = emptySet(),
+            selectedPerson = 0,
+            markMode = false,
+            armedSubmit = false,
+            hintedPeople = emptySet(),
+            highlightedCells = emptySet(),
+            activeNotice = null,
+            lastMilestoneReward = null,
+            statusMessage = "",
+            showExplanationSheet = false,
+            canUndo = false
+        )
     }
 
     /**
@@ -559,7 +596,10 @@ class WhodunitViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setExplanationSheetVisible(visible: Boolean) {
-        _uiState.value = _uiState.value.copy(showExplanationSheet = visible)
+        val state = _uiState.value
+        val activeId = state.activeCase?.id
+        val wonActive = activeId != null && state.progress.solvedCases[activeId]?.won == true
+        _uiState.value = state.copy(showExplanationSheet = visible && wonActive)
     }
 
     fun checkPlayGamesAuth(activity: Activity) {

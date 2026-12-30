@@ -255,6 +255,7 @@ class PlayStoreScreenshotCaptureTest {
                 onUsePlacePerson = {},
                 onDismissNotice = {},
                 onOpenExplanation = {},
+                onRetryCase = {},
                 onNextCase = {},
                 onCompleteTransition = {},
                 onDismissOutOfHints = {},

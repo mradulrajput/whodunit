@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PersonPinCircle
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -107,6 +108,7 @@ fun GameScreen(
     onUsePlacePerson: () -> Unit,
     onDismissNotice: () -> Unit,
     onOpenExplanation: () -> Unit,
+    onRetryCase: () -> Unit,
     onNextCase: () -> Unit,
     onCompleteTransition: () -> Unit,
     onDismissOutOfHints: () -> Unit,
@@ -218,6 +220,7 @@ fun GameScreen(
                                         solved = solvedRecord,
                                         milestoneReward = state.lastMilestoneReward,
                                         onOpenExplanation = onOpenExplanation,
+                                        onRetryCase = onRetryCase,
                                         onNextCase = onNextCase,
                                         onOpenCases = onOpenCases
                                     )
@@ -267,6 +270,7 @@ fun GameScreen(
                                 solved = solvedRecord,
                                 milestoneReward = state.lastMilestoneReward,
                                 onOpenExplanation = onOpenExplanation,
+                                onRetryCase = onRetryCase,
                                 onNextCase = onNextCase,
                                 onOpenCases = onOpenCases
                             )
@@ -634,6 +638,7 @@ private fun BoardPanelCard(
                 markMode = state.markMode,
                 clashes = clashes,
                 isFinished = isFinished,
+                revealSolution = solvedRecord?.won == true,
                 guess = solvedRecord?.guess,
                 hintedPeople = state.hintedPeople,
                 highlightedCells = state.highlightedCells,
@@ -754,21 +759,15 @@ private fun StatementsSection(
 
         puzzle.people.forEachIndexed { pIdx, name ->
             val myClues = puzzle.clues.filter { it.person == pIdx }
+            val isWon = solvedRecord?.won == true
             val isVictim = pIdx == puzzle.victim
-            val isMurderer = isFinished && pIdx == puzzle.murderer
+            val isMurderer = isWon && pIdx == puzzle.murderer
             val isSel = !isFinished && pIdx == state.selectedPerson && !state.markMode
             val placedCell = state.pos.getOrNull(pIdx)
-            val wrongGuess = solvedRecord != null && solvedRecord.guess.getOrNull(pIdx) != puzzle.solution[pIdx]
+            val wrongGuess = isWon && solvedRecord?.guess?.getOrNull(pIdx) != puzzle.solution[pIdx]
 
             val whereLabel = when {
-                solvedRecord != null -> {
-                    val gCell = solvedRecord.guess.getOrNull(pIdx) ?: -1
-                    if (wrongGuess) {
-                        "said ${if (gCell >= 0) WhodunitEngine.squareLabel(gCell, puzzle.cols) else "?"}, was ${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)}"
-                    } else {
-                        "${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)} ✓"
-                    }
-                }
+                isWon -> "${WhodunitEngine.squareLabel(puzzle.solution[pIdx], puzzle.cols)} ✓"
                 placedCell != null -> WhodunitEngine.squareLabel(placedCell, puzzle.cols)
                 else -> "—"
             }
@@ -828,7 +827,7 @@ private fun StatementsSection(
                         }
 
                         myClues.forEach { cl ->
-                            val eval = if (isFinished) ClueEval.TRUE else WhodunitEngine.clueState(cl, state.pos, puzzle)
+                            val eval = if (isWon) ClueEval.TRUE else WhodunitEngine.clueState(cl, state.pos, puzzle)
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.Top
@@ -937,13 +936,13 @@ private fun VerdictCard(
     solved: SolvedRecord,
     milestoneReward: String?,
     onOpenExplanation: () -> Unit,
+    onRetryCase: () -> Unit,
     onNextCase: () -> Unit,
     onOpenCases: () -> Unit
 ) {
     val murderer = puzzle.people[puzzle.murderer]
     val victim = puzzle.people[puzzle.victim]
     val roomName = puzzle.roomNames[puzzle.room[puzzle.solution[puzzle.victim]]]
-    val rightCount = solved.guess.mapIndexed { idx, g -> g == puzzle.solution[idx] }.count { it }
 
     val cardBg = if (solved.won) WhodunitColors.OkGreenSoft else WhodunitColors.AccentCoralSoft
     val borderColor = if (solved.won) WhodunitColors.OkGreen else WhodunitColors.AccentCoral
@@ -979,14 +978,14 @@ private fun VerdictCard(
                 text = if (solved.won) {
                     "Sharp work! $murderer was alone with $victim in the $roomName."
                 } else {
-                    "You placed $rightCount/${puzzle.peopleCount} suspects right. $murderer killed $victim in the $roomName."
+                    "Not every clue matched your placements. Check the statements below or retry the case."
                 },
                 color = WhodunitColors.Ink,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
 
-            if (milestoneReward != null) {
+            if (solved.won && milestoneReward != null) {
                 Surface(
                     color = WhodunitColors.GoldHintSoft,
                     shape = RoundedCornerShape(10.dp),
@@ -1002,46 +1001,91 @@ private fun VerdictCard(
                 }
             }
 
-            Button(
-                onClick = onNextCase,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = WhodunitColors.PrimaryPurple,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(46.dp)
-            ) {
-                Text("Next Case", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onOpenExplanation,
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, borderColor.copy(alpha = 0.6f)),
-                    modifier = Modifier.weight(1.3f)
+            if (solved.won) {
+                Button(
+                    onClick = onNextCase,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WhodunitColors.PrimaryPurple,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
                 ) {
-                    Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = WhodunitColors.Ink, modifier = Modifier.size(16.dp))
+                    Text("Next Case", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.width(6.dp))
-                    Text("Explanation", color = WhodunitColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
 
-                OutlinedButton(
-                    onClick = onOpenCases,
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, WhodunitColors.Line),
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.GridView, contentDescription = null, tint = WhodunitColors.Ink, modifier = Modifier.size(16.dp))
+                    OutlinedButton(
+                        onClick = onOpenExplanation,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.6f)),
+                        modifier = Modifier.weight(1.3f)
+                    ) {
+                        Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = WhodunitColors.Ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Explanation", color = WhodunitColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenCases,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, WhodunitColors.Line),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.GridView, contentDescription = null, tint = WhodunitColors.Ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Cases", color = WhodunitColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onRetryCase,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WhodunitColors.PrimaryPurple,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Cases", color = WhodunitColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Retry Case", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenCases,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, WhodunitColors.Line),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.GridView, contentDescription = null, tint = WhodunitColors.Ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Cases", color = WhodunitColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onNextCase,
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = WhodunitColors.Surface),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, WhodunitColors.Line),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Next Case", color = WhodunitColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = WhodunitColors.Ink, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

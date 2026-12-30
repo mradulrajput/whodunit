@@ -38,7 +38,7 @@ data class PlayerProgressState(
      * up to [TOTAL_CASES].
      */
     fun recomputeUnlocked(): PlayerProgressState {
-        val targetOpen = (solvedCases.size + ROLLING_UNLOCK_BUFFER).coerceIn(INITIAL_UNLOCKED, TOTAL_CASES)
+        val targetOpen = (totalWonCount + ROLLING_UNLOCK_BUFFER).coerceIn(INITIAL_UNLOCKED, TOTAL_CASES)
         return copy(unlockedCount = max(unlockedCount, targetOpen).coerceAtMost(TOTAL_CASES))
     }
 
